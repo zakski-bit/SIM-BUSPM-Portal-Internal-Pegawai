@@ -262,4 +262,3 @@ export const LoginGateway: React.FC<LoginGatewayProps> = ({
     </div>
   );
 };
-

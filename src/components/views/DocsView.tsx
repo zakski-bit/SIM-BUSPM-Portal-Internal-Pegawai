@@ -8,12 +8,14 @@ import {
   Upload,
   AlertCircle,
   X,
+  FolderPlus,
 } from 'lucide-react';
 import { AttachmentItem, DocumentItem, Employee, canManageContent } from '../../types';
 import { api, formatFileSize } from '../../utils/api';
 
 interface DocsViewProps {
   documents: DocumentItem[];
+  documentCategories: { id: string; name: string }[];
   currentUser: Employee;
   onRefreshData: () => Promise<void>;
   searchFilter?: string;
@@ -21,6 +23,7 @@ interface DocsViewProps {
 
 export const DocsView: React.FC<DocsViewProps> = ({
   documents,
+  documentCategories,
   currentUser,
   onRefreshData,
   searchFilter = '',
@@ -32,7 +35,9 @@ export const DocsView: React.FC<DocsViewProps> = ({
 
   const [formCode, setFormCode] = useState('');
   const [formTitle, setFormTitle] = useState('');
-  const [formCategory, setFormCategory] = useState<'SK_STRUKTURAL' | 'SOP_LAB' | 'ISO_17025' | 'REGULASI_PNBP'>('SOP_LAB');
+  const [formCategory, setFormCategory] = useState('SOP_LAB');
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [showCategoryInput, setShowCategoryInput] = useState(false);
   const [uploadedAttachment, setUploadedAttachment] = useState<AttachmentItem | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -105,6 +110,34 @@ export const DocsView: React.FC<DocsViewProps> = ({
     }
   };
 
+  const handleAddCategory = async (event: React.FormEvent) => {
+    event.preventDefault();
+    try {
+      const { category } = await api.addDocumentCategory(newCategoryName);
+      setNewCategoryName('');
+      setShowCategoryInput(false);
+      setSelectedCategory(category.id);
+      setFormCategory(category.id);
+      await onRefreshData();
+    } catch (err: any) {
+      alert(err?.message || 'Gagal menambahkan folder.');
+    }
+  };
+
+  const handleDeleteCategory = async (category: { id: string; name: string }) => {
+    if (!confirm(`Hapus folder "${category.name}"? Folder harus kosong.`)) return;
+    try {
+      await api.deleteDocumentCategory(category.id);
+      if (selectedCategory === category.id) setSelectedCategory('ALL');
+      if (formCategory === category.id) setFormCategory('SOP_LAB');
+      await onRefreshData();
+    } catch (err: any) {
+      alert(err?.message || 'Gagal menghapus folder.');
+    }
+  };
+
+  const categoryName = (id: string) => documentCategories.find((category) => category.id === id)?.name || id;
+
   const handleDownloadFallback = (doc: DocumentItem) => {
     if (doc.attachmentId || doc.downloadUrl) {
       const url = doc.downloadUrl || `/api/files/${doc.attachmentId}`;
@@ -162,26 +195,38 @@ export const DocsView: React.FC<DocsViewProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {[
-            { id: 'ALL', label: 'Semua' },
-            { id: 'SOP_LAB', label: 'SOP Lab' },
-            { id: 'ISO_17025', label: 'ISO 17025' },
-            { id: 'SK_STRUKTURAL', label: 'SK Struktural' },
-            { id: 'REGULASI_PNBP', label: 'Regulasi PNBP' },
-          ].map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`min-h-[42px] px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-bold shrink-0 cursor-pointer ${
-                selectedCategory === cat.id
-                  ? 'bg-bpp-marine text-white'
-                  : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700'
-              }`}
-            >
-              {cat.label}
-            </button>
+        <div className="flex flex-wrap items-center gap-1.5 pb-1">
+          {[{ id: 'ALL', name: 'Semua' }, ...documentCategories].map((cat) => (
+            <div key={cat.id} className="inline-flex items-center rounded-md border border-slate-300 dark:border-slate-700 overflow-hidden">
+              <button
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`min-h-[42px] px-3.5 py-1.5 text-xs sm:text-sm font-bold cursor-pointer ${
+                  selectedCategory === cat.id
+                    ? 'bg-bpp-marine text-white'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                {cat.name}
+              </button>
+              {canDelete && cat.id !== 'ALL' && (
+                <button type="button" onClick={() => handleDeleteCategory(cat)} title={`Hapus folder ${cat.name}`} aria-label={`Hapus folder ${cat.name}`} className="min-h-[42px] px-2 text-slate-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50">
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           ))}
+          {canDelete && !showCategoryInput && (
+            <button type="button" onClick={() => setShowCategoryInput(true)} className="min-h-[42px] px-3 py-1.5 rounded-md border border-dashed border-slate-400 text-slate-700 dark:text-slate-300 text-xs font-bold inline-flex items-center gap-1.5">
+              <FolderPlus className="w-4 h-4" /> Tambah folder
+            </button>
+          )}
+          {canDelete && showCategoryInput && (
+            <form onSubmit={handleAddCategory} className="flex items-center gap-1.5">
+              <input autoFocus value={newCategoryName} onChange={(event) => setNewCategoryName(event.target.value)} maxLength={40} required placeholder="Nama folder" className="min-h-[42px] w-40 px-3 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
+              <button className="min-h-[42px] px-3 rounded-md bg-bpp-marine text-white text-xs font-bold">Simpan</button>
+              <button type="button" onClick={() => setShowCategoryInput(false)} className="min-h-[42px] px-2 text-xs">Batal</button>
+            </form>
+          )}
         </div>
       </div>
 
@@ -202,7 +247,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
                     {doc.code}
                   </span>
                   <span className="text-xs font-bold text-bpp-marine dark:text-blue-400">
-                    {doc.category}
+                    {categoryName(doc.category)}
                   </span>
                 </div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white mt-1">
@@ -307,10 +352,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
                   onChange={(e) => setFormCategory(e.target.value as any)}
                   className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
                 >
-                  <option value="SOP_LAB">SOP Laboratorium</option>
-                  <option value="ISO_17025">ISO/IEC 17025</option>
-                  <option value="SK_STRUKTURAL">SK Struktural</option>
-                  <option value="REGULASI_PNBP">Regulasi PNBP</option>
+                  {documentCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
                 </select>
               </div>
 

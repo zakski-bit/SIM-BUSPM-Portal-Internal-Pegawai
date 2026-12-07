@@ -111,13 +111,28 @@ export interface DocumentItem {
   id: string;
   code: string;
   title: string;
-  category: 'SK_STRUKTURAL' | 'SOP_LAB' | 'ISO_17025' | 'REGULASI_PNBP';
+  category: string;
   format: 'PDF' | 'DOCX' | 'XLSX' | 'PNG' | 'JPG' | 'ZIP' | 'TXT';
   fileSize: string;
   uploadedAt: string;
   downloadUrl: string;
   attachmentId?: string;
   attachment?: AttachmentItem | null;
+}
+
+export interface DocumentCategory {
+  id: string;
+  name: string;
+}
+
+export interface InternalComplaint {
+  id: string;
+  title: string;
+  category: string;
+  details: string;
+  authorId: string;
+  authorName: string;
+  createdAt: string;
 }
 
 // 3-Role Access Control Helpers

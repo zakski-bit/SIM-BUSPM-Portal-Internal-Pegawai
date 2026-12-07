@@ -1083,4 +1083,3 @@ export const LOCAL_DEMO_SEED = {
     "senior_friendly_default": "false"
   }
 } as const;
-

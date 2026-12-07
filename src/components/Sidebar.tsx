@@ -12,6 +12,7 @@ import {
   Megaphone,
   ExternalLink,
   ShieldCheck,
+  MessageSquareWarning,
 } from 'lucide-react';
 import { Employee, canManageEmployees, isSuperAdmin } from '../types';
 
@@ -25,7 +26,8 @@ export type ActiveTab =
   | 'catatan'
   | 'project'
   | 'docs'
-  | 'pengumuman';
+  | 'pengumuman'
+  | 'pengaduan';
 
 interface SidebarProps {
   activeTab: ActiveTab;
@@ -54,6 +56,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'project', label: 'Project Balai', icon: Target },
     { id: 'docs', label: 'Dokumen & SOP', icon: FolderOpen },
     { id: 'pengumuman', label: 'Pengumuman', icon: Megaphone },
+    { id: 'pengaduan', label: 'Pengaduan Internal', icon: MessageSquareWarning },
   ];
 
   return (

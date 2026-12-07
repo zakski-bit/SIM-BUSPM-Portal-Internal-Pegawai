@@ -5,6 +5,7 @@ import {
   NoteItem,
   ProjectItem,
   DocumentItem,
+  InternalComplaint,
   AnnouncementItem,
   ChatMessage,
   Division,
@@ -24,6 +25,7 @@ import { CatatanView } from './components/views/CatatanView';
 import { ProjectView } from './components/views/ProjectView';
 import { DocsView } from './components/views/DocsView';
 import { PengumumanView } from './components/views/PengumumanView';
+import { PengaduanView } from './components/views/PengaduanView';
 import { MobileNav } from './components/MobileNav';
 import { AuditLogModal } from './components/AuditLogModal';
 import { AccountModal } from './components/AccountModal';
@@ -51,6 +53,8 @@ export const App: React.FC = () => {
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
+  const [documentCategories, setDocumentCategories] = useState<{ id: string; name: string }[]>([]);
+  const [complaints, setComplaints] = useState<InternalComplaint[]>([]);
   const [channelMessages, setChannelMessages] = useState<Record<string, ChatMessage[]>>({});
   const [directMessages, setDirectMessages] = useState<Record<string, ChatMessage[]>>({});
 
@@ -82,7 +86,9 @@ export const App: React.FC = () => {
       setProjects(data.projects);
       setNotes(data.notes);
       setDocuments(data.documents);
+      setDocumentCategories(data.documentCategories);
       setAnnouncements(data.announcements);
+      setComplaints(data.complaints);
       setChannelMessages(data.channelMessages);
       setDirectMessages(data.directMessages);
     } catch (e) {
@@ -313,6 +319,7 @@ export const App: React.FC = () => {
           {activeTab === 'docs' && (
             <DocsView
               documents={documents}
+              documentCategories={documentCategories}
               currentUser={currentUser}
               onRefreshData={loadBootstrapData}
               searchFilter={globalSearch}
@@ -326,6 +333,10 @@ export const App: React.FC = () => {
               onAddAnnouncement={handleAddAnnouncement}
               onDeleteAnnouncement={handleDeleteAnnouncement}
             />
+          )}
+
+          {activeTab === 'pengaduan' && (
+            <PengaduanView complaints={complaints} currentUser={currentUser} onRefreshData={loadBootstrapData} />
           )}
         </main>
       </div>

@@ -11,6 +11,7 @@ import {
   Target,
   FolderOpen,
   Megaphone,
+  MessageSquareWarning,
   X,
   ChevronRight
 } from 'lucide-react';
@@ -42,7 +43,8 @@ export const MobileNav: React.FC<MobileNavProps> = ({
     { id: 'catatan', label: 'Catatan & Notulensi', icon: FileText, desc: 'Memo teknis dan catatan evaluasi mutu' },
     { id: 'project', label: 'Project & Question', icon: Target, desc: 'Pelacak milestone capaian proyek' },
     { id: 'docs', label: 'Dokumen SOP & Regulasi', icon: FolderOpen, desc: 'Repositori standar ISO 17025 & SK' },
-    { id: 'pengumuman', label: 'Pengumuman Resmi', icon: Megaphone, desc: 'Siaran kedinasan dan surat edaran' }
+    { id: 'pengumuman', label: 'Pengumuman Resmi', icon: Megaphone, desc: 'Siaran kedinasan dan surat edaran' },
+    { id: 'pengaduan', label: 'Pengaduan Internal', icon: MessageSquareWarning, desc: 'Sampaikan kendala lingkungan kerja' }
   ];
 
   const handleSelectTab = (tab: ActiveTab) => {

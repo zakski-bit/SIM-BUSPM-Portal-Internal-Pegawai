@@ -4,6 +4,8 @@ import {
   ChatMessage,
   Division,
   DocumentItem,
+  DocumentCategory,
+  InternalComplaint,
   Employee,
   NoteItem,
   ProjectItem,
@@ -31,7 +33,9 @@ export interface BootstrapPayload {
   projects: ProjectItem[];
   notes: NoteItem[];
   documents: DocumentItem[];
+  documentCategories: DocumentCategory[];
   announcements: AnnouncementItem[];
+  complaints: InternalComplaint[];
   channelMessages: Record<string, ChatMessage[]>;
   directMessages: Record<string, ChatMessage[]>;
   settings: Record<string, string>;
@@ -52,15 +56,29 @@ interface DemoState extends BootstrapPayload {
   auditLogs: any[];
 }
 
+const DEFAULT_DOCUMENT_CATEGORIES: DocumentCategory[] = [
+  { id: 'SOP_LAB', name: 'SOP Lab' },
+  { id: 'ISO_17025', name: 'ISO 17025' },
+  { id: 'SK_STRUKTURAL', name: 'SK Struktural' },
+  { id: 'REGULASI_PNBP', name: 'Regulasi PNBP' },
+];
+
 function loadState(): DemoState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return removeRetiredDemoAccounts(JSON.parse(raw) as DemoState);
+    if (raw) {
+      const state = JSON.parse(raw) as DemoState;
+      state.documentCategories ||= [...DEFAULT_DOCUMENT_CATEGORIES];
+      state.complaints ||= [];
+      return removeRetiredDemoAccounts(state);
+    }
   } catch {
     // ignore corrupted storage
   }
   const initial: DemoState = {
     ...(JSON.parse(JSON.stringify(LOCAL_DEMO_SEED)) as BootstrapPayload),
+    documentCategories: [...DEFAULT_DOCUMENT_CATEGORIES],
+    complaints: [],
     auditLogs: [
       {
         id: 'log-demo-1',
@@ -246,7 +264,9 @@ export const api = {
       projects: state.projects,
       notes: state.notes,
       documents: state.documents,
+      documentCategories: state.documentCategories,
       announcements: state.announcements,
+      complaints: state.complaints,
       channelMessages: state.channelMessages,
       directMessages: state.directMessages,
       settings: state.settings,
@@ -485,6 +505,47 @@ export const api = {
     return { ok: true };
   },
 
+  addDocumentCategory: async (name: string): Promise<{ category: DocumentCategory }> => {
+    const state = loadState();
+    const cleanName = name.trim();
+    if (!cleanName) throw new Error('Nama folder wajib diisi.');
+    if (state.documentCategories.some((category) => category.name.toLocaleLowerCase('id') === cleanName.toLocaleLowerCase('id'))) {
+      throw new Error('Nama folder sudah digunakan.');
+    }
+    const category = { id: `folder-${Date.now().toString(36)}`, name: cleanName };
+    state.documentCategories.push(category);
+    saveState(state);
+    return { category };
+  },
+
+  deleteDocumentCategory: async (id: string): Promise<{ ok: boolean }> => {
+    const state = loadState();
+    if (state.documents.some((document) => document.category === id)) {
+      throw new Error('Folder masih berisi dokumen. Hapus atau pindahkan dokumen terlebih dahulu.');
+    }
+    state.documentCategories = state.documentCategories.filter((category) => category.id !== id);
+    saveState(state);
+    return { ok: true };
+  },
+
+  addComplaint: async (data: { title: string; category: string; details: string }): Promise<{ complaint: InternalComplaint }> => {
+    const state = loadState();
+    const user = getCurrentUserOrThrow(state);
+    const complaint: InternalComplaint = {
+      id: `complaint-${Date.now().toString(36)}`,
+      title: data.title.trim(),
+      category: data.category,
+      details: data.details.trim(),
+      authorId: user.id,
+      authorName: user.name,
+      createdAt: new Date().toLocaleString('id-ID'),
+    };
+    if (!complaint.title || !complaint.details) throw new Error('Judul dan kronologi wajib diisi.');
+    state.complaints.unshift(complaint);
+    saveState(state);
+    return { complaint };
+  },
+
   addAnnouncement: async (data: {
     title: string;
     summary: string;
@@ -574,4 +635,3 @@ export const api = {
     return { ok: true };
   },
 };
-
