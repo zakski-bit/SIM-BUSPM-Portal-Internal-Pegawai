@@ -1,10 +1,24 @@
 export type EmployeeStatus = 'AKTIF' | 'CUTI' | 'DINAS_LUAR' | 'IZIN';
-export type EmployeeCategory = 'ASN' | 'NON_ASN';
-export type UserRole = 'KEPALA_BALAI' | 'KTU' | 'KATIM' | 'ANALIS' | 'STAFF';
+export type EmployeeCategory = 'ASN' | 'NON_ASN' | 'MAGANG';
+export type UserRole = 'SUPER_ADMIN' | 'ADMIN_OPERASIONAL' | 'USER';
+
+export interface AttachmentItem {
+  id: string;
+  module: 'chat' | 'project' | 'catatan' | 'docs';
+  entityId: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedBy: string;
+  createdAt: string;
+  url: string;
+}
 
 export interface Employee {
   id: string;
+  noUrut?: number;
   nipNik: string;
+  username: string;
   name: string;
   category: EmployeeCategory;
   role: UserRole;
@@ -15,6 +29,8 @@ export interface Employee {
   phone: string;
   status: EmployeeStatus;
   avatarUrl: string;
+  verificationNote?: string;
+  mustChangePassword?: boolean;
 }
 
 export interface Division {
@@ -33,12 +49,19 @@ export interface Division {
 export interface ScheduleItem {
   id: string;
   title: string;
-  dateStr: string; // e.g. "11 NOV"
-  timeStr: string; // e.g. "10:00"
+  dateStr: string;
+  timeStr: string;
   fullDateTime: string;
   location: string;
   category: 'RAPAT' | 'UJI_LAB' | 'AUDIT_ISO' | 'TOWN_HALL';
   organizer: string;
+}
+
+export interface ProjectTask {
+  id: string;
+  text: string;
+  completed: boolean;
+  issue?: string;
 }
 
 export interface ProjectItem {
@@ -48,12 +71,8 @@ export interface ProjectItem {
   status: 'PERENCANAAN' | 'BERJALAN' | 'SELESAI';
   leader: string;
   deadline: string;
-  tasks: {
-    id: string;
-    text: string;
-    completed: boolean;
-    issue?: string;
-  }[];
+  tasks: ProjectTask[];
+  attachments?: AttachmentItem[];
 }
 
 export interface NoteItem {
@@ -62,17 +81,21 @@ export interface NoteItem {
   content: string;
   category: 'NOTULENSI' | 'TEKNIS_LAB' | 'MEMO';
   author: string;
+  authorId?: string;
   updatedAt: string;
+  attachments?: AttachmentItem[];
 }
 
 export interface ChatMessage {
   id: string;
+  senderId?: string;
   senderName: string;
   senderAvatar: string;
   senderCategory: EmployeeCategory;
   text: string;
   timestamp: string;
   isSelf?: boolean;
+  attachment?: AttachmentItem | null;
 }
 
 export interface AnnouncementItem {
@@ -89,17 +112,41 @@ export interface DocumentItem {
   code: string;
   title: string;
   category: 'SK_STRUKTURAL' | 'SOP_LAB' | 'ISO_17025' | 'REGULASI_PNBP';
-  format: 'PDF' | 'DOCX' | 'XLSX';
+  format: 'PDF' | 'DOCX' | 'XLSX' | 'PNG' | 'JPG' | 'ZIP' | 'TXT';
   fileSize: string;
   uploadedAt: string;
   downloadUrl: string;
+  attachmentId?: string;
+  attachment?: AttachmentItem | null;
 }
 
-// Access Control Helpers: Strictly Ahmad Jauhari (Kepala Balai) is Super Admin, all others have standard employee access
-export const hasAdminAccess = (role: UserRole): boolean => {
-  return role === 'KEPALA_BALAI';
+// 3-Role Access Control Helpers
+export const isSuperAdmin = (role: UserRole): boolean => role === 'SUPER_ADMIN';
+
+export const canManageEmployees = (role: UserRole): boolean =>
+  role === 'SUPER_ADMIN' || role === 'ADMIN_OPERASIONAL';
+
+export const canManageContent = (role: UserRole): boolean =>
+  role === 'SUPER_ADMIN' || role === 'ADMIN_OPERASIONAL';
+
+export const getCategoryLabel = (category: EmployeeCategory): string => {
+  switch (category) {
+    case 'NON_ASN':
+      return 'Non-ASN';
+    case 'MAGANG':
+      return 'Magang';
+    default:
+      return 'ASN';
+  }
 };
 
-export const hasKatimAccess = (role: UserRole): boolean => {
-  return role === 'KEPALA_BALAI' || role === 'KATIM';
+export const getRoleLabel = (role: UserRole): string => {
+  switch (role) {
+    case 'SUPER_ADMIN':
+      return 'Super Admin (IT)';
+    case 'ADMIN_OPERASIONAL':
+      return 'Admin Operasional';
+    default:
+      return 'User (Pegawai)';
+  }
 };
