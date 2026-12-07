@@ -180,25 +180,12 @@ export const LoginGateway: React.FC<LoginGatewayProps> = ({
             </button>
           </form>
 
-          {/* Quick Demo Access for 3 Roles */}
+          {/* Quick Demo Access */}
           <div className="mt-4 pt-3.5 border-t border-slate-200 dark:border-slate-800">
             <p className="text-[11px] text-slate-600 dark:text-slate-300 text-center mb-2 font-semibold">
               Masuk Cepat (Password: <code className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded font-mono">buspm2026</code>)
             </p>
             <div className="space-y-1.5">
-              <button
-                type="button"
-                id="quick-login-superadmin"
-                onClick={() => handleQuickLogin('zaki.it')}
-                disabled={isLoading}
-                className="w-full min-h-[36px] py-1.5 px-3 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-200 text-xs font-bold border border-indigo-200 dark:border-indigo-800 rounded-md transition-colors text-left flex items-center justify-between gap-2 cursor-pointer"
-              >
-                <span className="truncate">Zaki Abdussalam (@zaki.it)</span>
-                <span className="text-[10px] bg-indigo-700 text-white px-2 py-0.5 rounded font-semibold shrink-0">
-                  Super Admin
-                </span>
-              </button>
-
               <button
                 type="button"
                 id="quick-login-jauhari"
@@ -275,3 +262,4 @@ export const LoginGateway: React.FC<LoginGatewayProps> = ({
     </div>
   );
 };
+

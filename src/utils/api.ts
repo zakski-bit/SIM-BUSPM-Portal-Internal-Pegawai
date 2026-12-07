@@ -41,6 +41,8 @@ const STORAGE_KEY = 'sim_buspm_local_demo_v2';
 const SESSION_KEY = 'sim_buspm_local_demo_uid';
 const PASSWORDS_KEY = 'sim_buspm_local_demo_pw';
 const DEFAULT_PASSWORD = 'buspm2026';
+const REMOVED_DEMO_USERS = new Set(['tim.it', 'zaki.it']);
+const REMOVED_DEMO_USER_IDS = new Set(['emp-sa-1', 'emp-sa-2']);
 
 // In-memory Blob URLs for uploaded files during this browser session
 const blobUrls = new Map<string, string>();
@@ -53,7 +55,7 @@ interface DemoState extends BootstrapPayload {
 function loadState(): DemoState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as DemoState;
+    if (raw) return removeRetiredDemoAccounts(JSON.parse(raw) as DemoState);
   } catch {
     // ignore corrupted storage
   }
@@ -68,14 +70,51 @@ function loadState(): DemoState {
         actorName: 'Local Demo Mode',
         actorRole: 'SUPER_ADMIN',
         actorNip: '-',
-        details: 'Mode Demo Lokal aktif (45 pegawai, tanpa database).',
+        details: 'Mode Demo Lokal aktif (43 pegawai, tanpa database).',
         severity: 'INFO',
         ipAddress: '127.0.0.1',
       },
     ],
   };
   saveState(initial);
-  return initial;
+  return removeRetiredDemoAccounts(initial);
+}
+
+function removeRetiredDemoAccounts(state: DemoState): DemoState {
+  const before = state.employees.length;
+  state.employees = state.employees.filter(
+    (employee) => !REMOVED_DEMO_USERS.has(employee.username.toLowerCase()) && !REMOVED_DEMO_USER_IDS.has(employee.id)
+  );
+
+  if (state.employees.length !== before) saveState(state);
+
+  const passwordMap = loadPasswords();
+  let passwordMapChanged = false;
+  for (const id of REMOVED_DEMO_USER_IDS) {
+    if (Object.prototype.hasOwnProperty.call(passwordMap, id)) {
+      delete passwordMap[id];
+      passwordMapChanged = true;
+    }
+  }
+  if (passwordMapChanged) savePasswords(passwordMap);
+
+  if (REMOVED_DEMO_USER_IDS.has(localStorage.getItem(SESSION_KEY) || '')) {
+    localStorage.removeItem(SESSION_KEY);
+  }
+  try {
+    const legacyUser = JSON.parse(localStorage.getItem('buspm_session_user') || 'null') as Partial<Employee> | null;
+    if (legacyUser && (
+      REMOVED_DEMO_USERS.has((legacyUser.username || '').toLowerCase()) ||
+      REMOVED_DEMO_USER_IDS.has(legacyUser.id || '')
+    )) {
+      localStorage.removeItem('buspm_session_user');
+      localStorage.removeItem(SESSION_KEY);
+    }
+  } catch {
+    localStorage.removeItem('buspm_session_user');
+  }
+
+  return state;
 }
 
 function saveState(state: DemoState): void {
@@ -535,3 +574,4 @@ export const api = {
     return { ok: true };
   },
 };
+

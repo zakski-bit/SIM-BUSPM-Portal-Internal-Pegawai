@@ -1,42 +1,6 @@
-// Auto-generated zero-DB local demo seed (45 employees)
+// Auto-generated zero-DB local demo seed (43 employees)
 export const LOCAL_DEMO_SEED = {
   "employees": [
-    {
-      "id": "emp-sa-1",
-      "noUrut": 0,
-      "nipNik": "-",
-      "username": "zaki.it",
-      "name": "Zaki Abdussalam",
-      "category": "NON_ASN",
-      "role": "SUPER_ADMIN",
-      "jobTitle": "Super Admin / System Owner (IT)",
-      "divisionId": "div-tu",
-      "divisionName": "Subbagian Tata Usaha & IT",
-      "email": "zaki.it@kkp.go.id",
-      "phone": "-",
-      "status": "AKTIF",
-      "avatarUrl": "",
-      "verificationNote": "Super Admin IT",
-      "mustChangePassword": true
-    },
-    {
-      "id": "emp-sa-2",
-      "noUrut": 0,
-      "nipNik": "-",
-      "username": "tim.it",
-      "name": "Tim IT Balai (Admin Teknis)",
-      "category": "NON_ASN",
-      "role": "SUPER_ADMIN",
-      "jobTitle": "Administrator Sistem & Database IT",
-      "divisionId": "div-tu",
-      "divisionName": "Subbagian Tata Usaha & IT",
-      "email": "tim.it@kkp.go.id",
-      "phone": "-",
-      "status": "AKTIF",
-      "avatarUrl": "",
-      "verificationNote": "Akun Dummy Tim IT",
-      "mustChangePassword": true
-    },
     {
       "id": "emp-1",
       "noUrut": 1,
@@ -1119,3 +1083,4 @@ export const LOCAL_DEMO_SEED = {
     "senior_friendly_default": "false"
   }
 } as const;
+
