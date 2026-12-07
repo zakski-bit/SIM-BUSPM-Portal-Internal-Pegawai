@@ -7,6 +7,7 @@ export interface AttachmentItem {
   module: 'chat' | 'project' | 'catatan' | 'docs';
   entityId: string;
   originalName: string;
+  relativePath?: string;
   mimeType: string;
   sizeBytes: number;
   uploadedBy: string;

@@ -345,7 +345,7 @@ export const api = {
         `Format file "${ext}" tidak diizinkan. Gunakan PDF, Word, Excel, PowerPoint, PNG/JPG, TXT, CSV, atau ZIP.`
       );
     }
-    if (file.size > MAX_UPLOAD_BYTES) {
+    if (file.size > MAX_UPLOAD_BYTES && module !== 'docs') {
       throw new Error(`Ukuran file (${formatFileSize(file.size)}) melebihi batas maksimal 10 MB.`);
     }
     if (file.size === 0) {
@@ -363,6 +363,7 @@ export const api = {
       module,
       entityId,
       originalName: file.name,
+      relativePath: file.webkitRelativePath || file.name,
       mimeType: file.type || 'application/octet-stream',
       sizeBytes: file.size,
       uploadedBy: user.name,

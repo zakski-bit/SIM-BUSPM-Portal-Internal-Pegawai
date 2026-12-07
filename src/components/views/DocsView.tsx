@@ -39,11 +39,13 @@ export const DocsView: React.FC<DocsViewProps> = ({
   const [newCategoryName, setNewCategoryName] = useState('');
   const [showCategoryInput, setShowCategoryInput] = useState(false);
   const [uploadedAttachment, setUploadedAttachment] = useState<AttachmentItem | null>(null);
+  const [uploadedAttachments, setUploadedAttachments] = useState<AttachmentItem[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
   const effectiveSearch = (searchQuery || searchFilter).toLowerCase();
 
   const filtered = documents.filter((doc) => {
@@ -56,42 +58,48 @@ export const DocsView: React.FC<DocsViewProps> = ({
   });
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
     setUploadError(null);
     setUploading(true);
     try {
-      const att = await api.uploadFile(file, 'docs');
-      setUploadedAttachment(att);
-      if (!formTitle) {
-        setFormTitle(file.name.replace(/\.[^/.]+$/, ''));
-      }
+      const attachments: AttachmentItem[] = [];
+      for (const file of files) attachments.push(await api.uploadFile(file, 'docs'));
+      setUploadedAttachments(attachments);
+      setUploadedAttachment(attachments[0]);
+      if (files.length === 1 && !formTitle) setFormTitle(files[0].name.replace(/\.[^/.]+$/, ''));
+      if (files.length > 1) setFormTitle(`${files.length} berkas siap disimpan`);
     } catch (err: any) {
       setUploadError(err?.message || 'Gagal mengunggah berkas.');
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+      if (folderInputRef.current) folderInputRef.current.value = '';
     }
   };
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formTitle.trim() || !formCode.trim()) return;
+    if ((!formTitle.trim() || !formCode.trim()) && !uploadedAttachments.length) return;
     setSaving(true);
     try {
-      const ext = (uploadedAttachment?.originalName.split('.').pop() || 'PDF').toUpperCase();
-      await api.addDocument({
-        code: formCode.trim(),
-        title: formTitle.trim(),
-        category: formCategory,
-        format: ext,
-        fileSize: uploadedAttachment ? formatFileSize(uploadedAttachment.sizeBytes) : '1.0 MB',
-        attachmentId: uploadedAttachment?.id || '',
-      });
+      const attachments = uploadedAttachments.length ? uploadedAttachments : uploadedAttachment ? [uploadedAttachment] : [];
+      if (attachments.length > 1) {
+        for (const [index, attachment] of attachments.entries()) {
+          const fileTitle = attachment.relativePath || attachment.originalName;
+          const ext = (attachment.originalName.split('.').pop() || 'FILE').toUpperCase();
+          await api.addDocument({ code: `${formCode.trim()}-${String(index + 1).padStart(3, '0')}`, title: fileTitle.replace(/\.[^/.]+$/, ''), category: formCategory, format: ext, fileSize: formatFileSize(attachment.sizeBytes), attachmentId: attachment.id });
+        }
+      } else {
+        const attachment = attachments[0];
+        const ext = (attachment?.originalName.split('.').pop() || 'PDF').toUpperCase();
+        await api.addDocument({ code: formCode.trim(), title: formTitle.trim(), category: formCategory, format: ext, fileSize: attachment ? formatFileSize(attachment.sizeBytes) : 'Tanpa berkas', attachmentId: attachment?.id || '' });
+      }
       setShowAddModal(false);
       setFormCode('');
       setFormTitle('');
       setUploadedAttachment(null);
+      setUploadedAttachments([]);
       await onRefreshData();
     } catch (err: any) {
       alert(err?.message || 'Gagal menambahkan dokumen.');
@@ -165,7 +173,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
             Repositori Dokumen, SOP & ISO 17025
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-            Unggah dan unduh dokumen resmi balai dengan ukuran maksimal 10 MB per berkas
+            Unggah satu berkas atau pilih folder untuk memasukkan banyak dokumen
           </p>
         </div>
 
@@ -178,13 +186,13 @@ export const DocsView: React.FC<DocsViewProps> = ({
           className="min-h-[44px] px-4 py-2 bg-bpp-amber hover:bg-bpp-amber-hover text-white text-sm font-bold rounded-md shadow-sm flex items-center gap-2 self-start sm:self-auto cursor-pointer"
         >
           <Plus className="w-5 h-5" />
-          <span>Unggah Dokumen (Max 10MB)</span>
+          <span>Unggah Dokumen / Folder</span>
         </button>
       </div>
 
       {/* Search & Categories */}
-      <div className="flex flex-col md:flex-row gap-3">
-        <div className="relative flex-1">
+      <div className="space-y-3">
+        <div className="relative w-full">
           <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -195,7 +203,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 pb-1">
+        <div className="flex flex-wrap items-center gap-1.5">
           {[{ id: 'ALL', name: 'Semua' }, ...documentCategories].map((cat) => (
             <div key={cat.id} className="inline-flex items-center rounded-md border border-slate-300 dark:border-slate-700 overflow-hidden">
               <button
@@ -289,7 +297,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold">Unggah Dokumen Baru (Max 10 MB)</h2>
+              <h2 className="text-lg font-bold">Unggah Dokumen atau Folder</h2>
               <button onClick={() => setShowAddModal(false)} className="p-1.5 text-slate-500 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
@@ -297,7 +305,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
 
             <form onSubmit={handleAddSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-bold mb-1">Pilih Berkas (Maksimal 10 MB) *</label>
+                <label className="block text-sm font-bold mb-1">Pilih berkas (tanpa batas 10 MB)</label>
                 {uploadError && (
                   <div className="mb-2 p-2.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-md flex items-center gap-1.5">
                     <AlertCircle className="w-4 h-4 shrink-0" />
@@ -307,10 +315,12 @@ export const DocsView: React.FC<DocsViewProps> = ({
                 <input
                   ref={fileInputRef}
                   type="file"
+                  multiple
                   onChange={handleFileChange}
                   className="hidden"
                   accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.png,.jpg,.jpeg,.webp,.zip"
                 />
+                <input ref={folderInputRef} type="file" multiple onChange={handleFileChange} className="hidden" {...({ webkitdirectory: '', directory: '' } as any)} />
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
@@ -318,8 +328,12 @@ export const DocsView: React.FC<DocsViewProps> = ({
                   className="w-full min-h-[44px] px-4 py-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-bpp-marine dark:text-blue-200 rounded-md text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Upload className="w-4 h-4" />
-                  <span>{uploading ? 'Sedang mengunggah...' : uploadedAttachment ? `Terunggah: ${uploadedAttachment.originalName}` : 'Pilih File dari Komputer / HP'}</span>
+                  <span>{uploading ? 'Menyiapkan berkas...' : uploadedAttachment ? `Berkas dipilih: ${uploadedAttachment.originalName}${uploadedAttachments.length > 1 ? ` + ${uploadedAttachments.length - 1} berkas` : ''}` : 'Pilih berkas'}</span>
                 </button>
+                <button type="button" onClick={() => folderInputRef.current?.click()} disabled={uploading} className="mt-2 w-full min-h-[44px] rounded-md border border-dashed border-bpp-marine px-4 text-sm font-bold text-bpp-marine dark:text-blue-300">
+                  <FolderPlus className="mr-2 inline h-4 w-4" />Pilih Folder dari Komputer
+                </button>
+                <p className="mt-1 text-xs text-slate-500">Folder akan menjadi daftar dokumen. Mode demo menyimpan berkas sementara selama tab browser terbuka.</p>
               </div>
 
               <div>
