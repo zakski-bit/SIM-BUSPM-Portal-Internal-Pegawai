@@ -1,5 +1,5 @@
 export type EmployeeStatus = 'AKTIF' | 'CUTI' | 'DINAS_LUAR' | 'IZIN';
-export type EmployeeCategory = 'ASN' | 'NON_ASN';
+export type EmployeeCategory = 'ASN' | 'NON_ASN' | 'MAGANG';
 export type UserRole = 'SUPER_ADMIN' | 'ADMIN_OPERASIONAL' | 'USER';
 
 export interface AttachmentItem {
@@ -128,6 +128,17 @@ export const canManageEmployees = (role: UserRole): boolean =>
 
 export const canManageContent = (role: UserRole): boolean =>
   role === 'SUPER_ADMIN' || role === 'ADMIN_OPERASIONAL';
+
+export const getCategoryLabel = (category: EmployeeCategory): string => {
+  switch (category) {
+    case 'NON_ASN':
+      return 'Non-ASN';
+    case 'MAGANG':
+      return 'Magang';
+    default:
+      return 'ASN';
+  }
+};
 
 export const getRoleLabel = (role: UserRole): string => {
   switch (role) {

@@ -20,6 +20,7 @@ import {
   UserRole,
   canManageEmployees,
   isSuperAdmin,
+  getCategoryLabel,
   getRoleLabel,
 } from '../../types';
 import { api } from '../../utils/api';
@@ -131,6 +132,16 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({
     setShowModal(true);
   };
 
+  const handleCategoryChange = (nextCategory: EmployeeCategory) => {
+    setFormCategory(nextCategory);
+    if (nextCategory === 'MAGANG') {
+      setFormRole('USER');
+      if (!editingEmp && !formJobTitle.trim()) {
+        setFormJobTitle('Peserta Magang');
+      }
+    }
+  };
+
   const handleSaveEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -149,7 +160,7 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({
         username: formUsername.trim().toLowerCase().replace(/\s+/g, '.'),
         nipNik: formNip.trim() || '-',
         category: formCategory,
-        role: superAdmin ? formRole : editingEmp ? editingEmp.role : 'USER',
+        role: formCategory === 'MAGANG' ? 'USER' : superAdmin ? formRole : editingEmp ? editingEmp.role : 'USER',
         jobTitle: formJobTitle.trim() || '-',
         divisionId,
         divisionName: formDivisionName,
@@ -214,7 +225,7 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({
             Direktori Pegawai BUSPPMHKP Jakarta ({employees.length} Akun)
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-            Daftar aparatur ASN, PPPK, Non-ASN, dan tim teknis portal beserta status & catatan kepegawaian
+            Daftar aparatur ASN, PPPK, Non-ASN, peserta Magang, dan tim teknis portal beserta status & catatan kepegawaian
           </p>
         </div>
 
@@ -324,8 +335,14 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({
                   </div>
 
                   <div className="mt-2 flex items-center gap-2 flex-wrap">
-                    <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded text-xs font-semibold border border-slate-200 dark:border-slate-700">
-                      {emp.category}
+                    <span
+                      className={`px-2 py-0.5 rounded text-xs font-semibold border ${
+                        emp.category === 'MAGANG'
+                          ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {getCategoryLabel(emp.category)}
                     </span>
                     <span className="px-2 py-0.5 bg-blue-50 dark:bg-blue-950/60 text-bpp-marine dark:text-blue-300 rounded text-xs font-semibold border border-blue-200 dark:border-blue-800">
                       {getRoleLabel(emp.role)}
@@ -493,11 +510,12 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({
                   <label className="block text-sm font-bold mb-1">Kategori</label>
                   <select
                     value={formCategory}
-                    onChange={(e) => setFormCategory(e.target.value as EmployeeCategory)}
+                    onChange={(e) => handleCategoryChange(e.target.value as EmployeeCategory)}
                     className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
                   >
                     <option value="ASN">ASN / PPPK</option>
                     <option value="NON_ASN">Non-ASN / PPNPN</option>
+                    <option value="MAGANG">Magang / PKL (User Biasa)</option>
                   </select>
                 </div>
 
@@ -505,14 +523,20 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({
                   <div>
                     <label className="block text-sm font-bold mb-1">Hak Akses (Role)</label>
                     <select
-                      value={formRole}
+                      value={formCategory === 'MAGANG' ? 'USER' : formRole}
                       onChange={(e) => setFormRole(e.target.value as UserRole)}
-                      className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
+                      disabled={formCategory === 'MAGANG'}
+                      className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       <option value="USER">User (Pegawai)</option>
                       <option value="ADMIN_OPERASIONAL">Admin Operasional</option>
                       <option value="SUPER_ADMIN">Super Admin (IT)</option>
                     </select>
+                    {formCategory === 'MAGANG' && (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                        Akun Magang otomatis menggunakan role User Biasa.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -523,6 +547,7 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({
                   type="text"
                   value={formJobTitle}
                   onChange={(e) => setFormJobTitle(e.target.value)}
+                  placeholder="misal: Analis Lab / Peserta Magang"
                   className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
                 />
               </div>

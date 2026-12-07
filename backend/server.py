@@ -33,6 +33,8 @@ from security import (
 
 init_db()
 
+ALLOWED_EMPLOYEE_CATEGORIES = {"ASN", "NON_ASN", "MAGANG"}
+
 app = FastAPI(title="SIM-BUSPM API", version="2.0.0", docs_url=None, redoc_url=None)
 
 app.add_middleware(
@@ -541,9 +543,12 @@ def api_create_employee(
     if not uname or not name:
         raise HTTPException(status_code=400, detail="Username dan nama lengkap wajib diisi.")
 
+    category = body.category if body.category in ALLOWED_EMPLOYEE_CATEGORIES else "ASN"
     requested_role = body.role if body.role in {"SUPER_ADMIN", "ADMIN_OPERASIONAL", "USER"} else "USER"
     if user["role"] != "SUPER_ADMIN" and requested_role != "USER":
         raise HTTPException(status_code=403, detail="Hanya Super Admin yang dapat membuat akun level Admin.")
+    if category == "MAGANG":
+        requested_role = "USER"
 
     nip = sanitize_text(body.nipNik, 40) or "-"
     nip_norm = normalize_nip(nip if nip != "-" else "")
@@ -570,7 +575,7 @@ def api_create_employee(
             """,
             (
                 new_id, max_no + 1, nip, nip_norm, uname, name,
-                body.category if body.category in {"ASN", "NON_ASN"} else "ASN",
+                category,
                 requested_role,
                 sanitize_text(body.jobTitle, 140),
                 sanitize_text(body.divisionId, 40),
@@ -613,6 +618,10 @@ def api_update_employee(
                 raise HTTPException(status_code=403, detail="Hanya Super Admin yang dapat mengubah role akun.")
             new_role = body.role
 
+        new_category = body.category if body.category in ALLOWED_EMPLOYEE_CATEGORIES else target["category"]
+        if new_category == "MAGANG":
+            new_role = "USER"
+
         new_nip = sanitize_text(body.nipNik, 40) if body.nipNik is not None else target["nip_nik"]
         new_nip_norm = normalize_nip(new_nip if new_nip != "-" else "")
         new_uname = sanitize_text(body.username, 60).lower().replace(" ", ".") if body.username is not None else target["username"]
@@ -635,7 +644,7 @@ def api_update_employee(
                 new_nip_norm,
                 new_uname,
                 sanitize_text(body.name, 140) if body.name is not None else target["name"],
-                body.category if body.category in {"ASN", "NON_ASN"} else target["category"],
+                new_category,
                 new_role,
                 sanitize_text(body.jobTitle, 140) if body.jobTitle is not None else target["job_title"],
                 sanitize_text(body.divisionId, 40) if body.divisionId is not None else target["division_id"],

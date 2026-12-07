@@ -6,6 +6,7 @@ import path from 'path';
 const DEFAULT_PASSWORD = 'buspm2026';
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 const STORAGE_BUCKET = process.env.SUPABASE_STORAGE_BUCKET || 'simbuspm-files';
+const ALLOWED_EMPLOYEE_CATEGORIES = new Set(['ASN', 'NON_ASN', 'MAGANG']);
 
 const ALLOWED_EXTENSIONS = new Set([
   '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
@@ -512,10 +513,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const name = sanitizeText(body.name, 140);
       if (!uname || !name) return res.status(400).json({ detail: 'Username dan nama lengkap wajib diisi.' });
 
+      const category = ALLOWED_EMPLOYEE_CATEGORIES.has(body.category) ? body.category : 'ASN';
       const requestedRole = ['SUPER_ADMIN', 'ADMIN_OPERASIONAL', 'USER'].includes(body.role) ? body.role : 'USER';
       if (user.role !== 'SUPER_ADMIN' && requestedRole !== 'USER') {
         return res.status(403).json({ detail: 'Hanya Super Admin yang dapat membuat akun level Admin.' });
       }
+      const effectiveRole = category === 'MAGANG' ? 'USER' : requestedRole;
       const { data: dup } = await sb.from('employees').select('id').ilike('username', uname).maybeSingle();
       if (dup) return res.status(409).json({ detail: `Username '${uname}' sudah digunakan.` });
 
@@ -534,8 +537,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         nip_normalized: nipNorm,
         username: uname,
         name,
-        category: ['ASN', 'NON_ASN'].includes(body.category) ? body.category : 'ASN',
-        role: requestedRole,
+        category,
+        role: effectiveRole,
         job_title: sanitizeText(body.jobTitle, 140),
         division_id: sanitizeText(body.divisionId, 40) || 'div-tu',
         division_name: sanitizeText(body.divisionName, 120) || 'Subbagian Tata Usaha',
@@ -552,7 +555,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }).select('*').single();
 
       if (error) return res.status(400).json({ detail: error.message });
-      await logAudit(sb, 'DATA_CREATE', user.name, user.role, user.nipNik || user.username, `Menambahkan pegawai baru: ${name} (@${uname}, role: ${requestedRole})`, 'WARNING', ip);
+      await logAudit(sb, 'DATA_CREATE', user.name, user.role, user.nipNik || user.username, `Menambahkan pegawai baru: ${name} (@${uname}, role: ${effectiveRole})`, 'WARNING', ip);
       return res.status(200).json({ employee: rowToEmployee(inserted) });
     }
 
@@ -594,6 +597,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         newRole = body.role;
       }
+      const newCategory = ALLOWED_EMPLOYEE_CATEGORIES.has(body.category) ? body.category : target.category;
+      if (newCategory === 'MAGANG') newRole = 'USER';
       const newNip = body.nipNik !== undefined ? sanitizeText(body.nipNik, 40) : target.nip_nik;
       const newNipNorm = normalizeNip(newNip === '-' ? '' : newNip);
       const newUname = body.username !== undefined ? sanitizeText(body.username, 60).toLowerCase().replace(/\s+/g, '.') : target.username;
@@ -606,7 +611,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         nip_normalized: newNipNorm,
         username: newUname,
         name: body.name !== undefined ? sanitizeText(body.name, 140) : target.name,
-        category: ['ASN', 'NON_ASN'].includes(body.category) ? body.category : target.category,
+        category: newCategory,
         role: newRole,
         job_title: body.jobTitle !== undefined ? sanitizeText(body.jobTitle, 140) : target.job_title,
         division_id: body.divisionId !== undefined ? sanitizeText(body.divisionId, 40) : target.division_id,
