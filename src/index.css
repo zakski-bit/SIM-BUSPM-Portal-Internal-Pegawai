@@ -2,30 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Senior-Friendly Accessible Typography & Focus */
-html {
-  font-size: 16px;
-}
-
-html.senior-mode {
-  font-size: 18.5px;
-}
-
 @layer base {
   body {
-    @apply bg-white text-slate-900 dark:bg-[#0B1120] dark:text-slate-100 antialiased;
-    line-height: 1.6;
+    @apply bg-white text-slate-900 transition-colors duration-200;
   }
-
-  button, a, input, select, textarea {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bpp-marine focus-visible:ring-offset-1;
+  
+  .dark body {
+    @apply bg-[#0B1120] text-slate-100;
   }
 }
 
-/* Custom thin scrollbars */
+/* Custom scrollbars without visual clutter */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -33,10 +23,9 @@ html.senior-mode {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
+  @apply bg-slate-200 dark:bg-slate-800 rounded;
 }
 
-.dark ::-webkit-scrollbar-thumb {
-  background: #334155;
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-slate-300 dark:bg-slate-700;
 }

@@ -1,176 +1,294 @@
-import React, { useState } from 'react';
-import { ArrowRight, Lock, User, AlertCircle, HelpCircle, ShieldCheck, Eye, EyeOff, Type } from 'lucide-react';
-import { Employee } from '../types';
-import { api } from '../utils/api';
+import React, { useState, useEffect } from 'react';
+import { ArrowRight, Lock, User, AlertCircle, HelpCircle, ShieldCheck, Eye, EyeOff } from 'lucide-react';
+import { Employee, EmployeeCategory } from '../types';
+import { INITIAL_EMPLOYEES } from '../data/mockData';
+import { verifyCredentials, recordAuditLog } from '../utils/security';
 
 interface LoginGatewayProps {
   onLoginSuccess: (user: Employee) => void;
-  isSeniorMode?: boolean;
-  onToggleSeniorMode?: () => void;
+  employees?: Employee[];
 }
 
 export const LoginGateway: React.FC<LoginGatewayProps> = ({
   onLoginSuccess,
-  isSeniorMode = false,
-  onToggleSeniorMode,
+  employees = INITIAL_EMPLOYEES
 }) => {
-  const [identifier, setIdentifier] = useState('');
+  const [category, setCategory] = useState<EmployeeCategory>('ASN');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
+  
+  // Rate limiting / Brute force prevention (persisted across F5 reload)
+  const [failedAttempts, setFailedAttempts] = useState<number>(() => {
+    return parseInt(localStorage.getItem('buspm_failed_attempts') || '0', 10);
+  });
+  const [lockoutSeconds, setLockoutSeconds] = useState<number>(() => {
+    const until = parseInt(localStorage.getItem('buspm_lockout_until') || '0', 10);
+    return Math.max(0, Math.ceil((until - Date.now()) / 1000));
+  });
 
-  const performLogin = async (ident: string, pass: string) => {
+  useEffect(() => {
+    if (lockoutSeconds > 0) {
+      const timer = setTimeout(() => {
+        const newSecs = lockoutSeconds - 1;
+        setLockoutSeconds(newSecs);
+        if (newSecs <= 0) {
+          localStorage.removeItem('buspm_lockout_until');
+          localStorage.removeItem('buspm_failed_attempts');
+          setFailedAttempts(0);
+        }
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [lockoutSeconds]);
+
+  const handleCategoryChange = (newCat: EmployeeCategory) => {
+    setCategory(newCat);
     setError(null);
-    setIsLoading(true);
-    try {
-      const { user } = await api.login(ident.trim(), pass);
-      onLoginSuccess(user);
-    } catch (err: any) {
-      setError(err?.message || 'Gagal masuk. Periksa kembali NIP/Username dan password Anda.');
-    } finally {
-      setIsLoading(false);
+  };
+
+  const registerFailure = (msg: string, attemptedUser: string) => {
+    const newAttempts = failedAttempts + 1;
+    setFailedAttempts(newAttempts);
+    localStorage.setItem('buspm_failed_attempts', newAttempts.toString());
+    
+    if (newAttempts >= 5) {
+      const lockUntil = Date.now() + 30000;
+      localStorage.setItem('buspm_lockout_until', lockUntil.toString());
+      setLockoutSeconds(30);
+      setError('Terlalu banyak percobaan gagal. Akses dibatasi selama 30 detik untuk keamanan sistem.');
+
+      recordAuditLog({
+        eventType: 'RATE_LIMITED',
+        actorName: attemptedUser || 'ANONYMOUS',
+        actorRole: 'ANONYMOUS',
+        actorNip: attemptedUser || '-',
+        description: `Brute-force lockout aktif selama 30 detik setelah 5 kegagalan autentikasi berturut-turut.`,
+        severity: 'CRITICAL'
+      });
+    } else {
+      setError(msg);
+      recordAuditLog({
+        eventType: 'LOGIN_FAILED',
+        actorName: attemptedUser || 'ANONYMOUS',
+        actorRole: 'ANONYMOUS',
+        actorNip: attemptedUser || '-',
+        description: `Percobaan login gagal (${newAttempts}/5): ${msg}`,
+        severity: 'WARNING'
+      });
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!identifier.trim() || !password) {
-      setError('Mohon masukkan NIP atau Username serta password Anda.');
+    if (lockoutSeconds > 0) return;
+
+    const trimmedUser = username.trim();
+    const trimmedPass = password.trim();
+
+    if (!trimmedUser || !trimmedPass) {
+      setError('Mohon masukkan NIP/NIK dan password kedinasan Anda.');
       return;
     }
-    await performLogin(identifier, password);
+
+    // 1. Check if user exists in the system
+    const found = employees.find(
+      (emp) => emp.nipNik.toLowerCase() === trimmedUser.toLowerCase()
+    );
+
+    if (!found) {
+      registerFailure(`NIP atau NIK "${trimmedUser}" tidak terdaftar di sistem balai.`, trimmedUser);
+      return;
+    }
+
+    // 2. Validate password using salted SHA-256 cryptographic hash (Zero Plaintext Passwords)
+    const isPasswordValid = await verifyCredentials(trimmedUser, trimmedPass);
+    if (!isPasswordValid) {
+      registerFailure('Password kedinasan yang Anda masukkan salah. Silakan periksa kembali.', trimmedUser);
+      return;
+    }
+
+    // Authentication successful
+    recordAuditLog({
+      eventType: 'LOGIN_SUCCESS',
+      actorName: found.name,
+      actorRole: found.role,
+      actorNip: found.nipNik,
+      description: `Autentikasi akun berhasil: ${found.name} (${found.jobTitle})`,
+      severity: 'INFO'
+    });
+
+    setError(null);
+    setFailedAttempts(0);
+    localStorage.removeItem('buspm_failed_attempts');
+    localStorage.removeItem('buspm_lockout_until');
+    onLoginSuccess(found);
   };
 
-  const handleQuickLogin = async (username: string) => {
-    setIdentifier(username);
-    setPassword('buspm2026');
-    await performLogin(username, 'buspm2026');
+  // Secure Quick Select: sets credentials and runs full cryptographic verification (No Auth Bypass!)
+  const handleQuickLogin = async (employeeId: string, demoPassword: string = 'password123') => {
+    if (lockoutSeconds > 0) return;
+    const target = employees.find((emp) => emp.id === employeeId) || employees[0];
+    setUsername(target.nipNik);
+    setPassword(demoPassword);
+    
+    // Cryptographic verification check
+    const isValid = await verifyCredentials(target.nipNik, demoPassword);
+    if (!isValid) {
+      registerFailure('Verifikasi kredensial akun uji coba gagal.', target.nipNik);
+      return;
+    }
+
+    recordAuditLog({
+      eventType: 'LOGIN_SUCCESS',
+      actorName: target.name,
+      actorRole: target.role,
+      actorNip: target.nipNik,
+      description: `Login akun resmi terverifikasi: ${target.name} (${target.jobTitle})`,
+      severity: 'INFO'
+    });
+
+    setError(null);
+    setFailedAttempts(0);
+    localStorage.removeItem('buspm_failed_attempts');
+    localStorage.removeItem('buspm_lockout_until');
+    onLoginSuccess(target);
   };
 
   return (
     <div className="relative min-h-screen w-full flex items-center justify-center overflow-hidden bg-slate-900 font-sans">
-      {/* Dual Image Background */}
+      
+      {/* Dual Image Background: Left & Right with slight transparency and cropped text */}
       <div className="absolute inset-0 z-0 grid grid-cols-1 md:grid-cols-2 pointer-events-none select-none">
+        
+        {/* Left Side Image: Clean Laboratory Inspection Photo */}
         <div className="relative h-full w-full overflow-hidden bg-blue-950">
           <img
             src="/bg-login-left-clean.jpg"
             alt="Laboratorium Pengujian BPP MHKP"
             className="w-full h-full object-cover object-center opacity-85 filter contrast-105"
           />
-          <div className="absolute inset-0 bg-blue-950/30 backdrop-blur-[1px]" />
+          <div className="absolute inset-0 bg-blue-950/25 backdrop-blur-[1px]" />
         </div>
+
+        {/* Right Side Image: Clean Fish Quality Certification Photo */}
         <div className="relative h-full w-full overflow-hidden bg-slate-950">
           <img
             src="/bg-login-right-clean.jpg"
             alt="Pengendalian Mutu Hasil Perikanan BPP MHKP"
             className="w-full h-full object-cover object-center opacity-85 filter contrast-105"
           />
-          <div className="absolute inset-0 bg-slate-950/35 backdrop-blur-[1px]" />
+          <div className="absolute inset-0 bg-slate-950/30 backdrop-blur-[1px]" />
         </div>
+
       </div>
 
-      <div className="absolute inset-0 z-0 bg-gradient-to-t from-slate-950/75 via-slate-900/45 to-slate-950/65 pointer-events-none" />
+      {/* Subtle Central Vignette Overlay to ensure perfect contrast for login card */}
+      <div className="absolute inset-0 z-0 bg-gradient-to-t from-slate-950/70 via-slate-900/40 to-slate-950/60 pointer-events-none" />
 
       {/* Main Login Card */}
-      <div className="relative z-10 w-full max-w-lg mx-4 my-8">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-2xl p-6 sm:p-8 transition-colors">
-          {/* Senior-Friendly Font Size Toggle */}
-          {onToggleSeniorMode && (
-            <div className="flex justify-end mb-2">
-              <button
-                type="button"
-                onClick={onToggleSeniorMode}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors cursor-pointer ${
-                  isSeniorMode
-                    ? 'bg-bpp-marine text-white border-bpp-marine'
-                    : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700'
-                }`}
-              >
-                <Type className="w-4 h-4" />
-                <span>{isSeniorMode ? 'Mode Teks Besar: Aktif' : 'Perbesar Teks'}</span>
-              </button>
-            </div>
-          )}
-
-          {/* Header BPP MHKP */}
+      <div className="relative z-10 w-full max-w-md mx-4 my-8">
+        <div className="bg-white/95 dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-2xl p-7 md:p-8 backdrop-blur-md transition-colors">
+          
+          {/* Header BPP MHKP with Official Image Logo */}
           <div className="text-center mb-6">
             <div className="flex justify-center mb-3">
               <img
                 src="/logo-bppmhkp.png"
                 alt="Logo Resmi BPP MHKP"
-                className="h-16 w-auto object-contain"
+                className="h-14 w-auto object-contain"
               />
             </div>
-            <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+            
+            <h1 className="text-base font-bold text-slate-900 dark:text-white">
               SIM-BUSPM — Portal Internal Pegawai
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Balai Uji Standar PPMHKP Jakarta • KKP RI
             </p>
           </div>
 
+          {/* ASN vs Non-ASN Category Switcher */}
+          <div className="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-md mb-5 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => handleCategoryChange('ASN')}
+              className={`py-2 px-3 rounded transition-all text-center cursor-pointer ${
+                category === 'ASN'
+                  ? 'bg-white dark:bg-slate-700 text-bpp-marine dark:text-white shadow-sm font-bold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+              }`}
+            >
+              Pegawai ASN
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCategoryChange('NON_ASN')}
+              className={`py-2 px-3 rounded transition-all text-center cursor-pointer ${
+                category === 'NON_ASN'
+                  ? 'bg-white dark:bg-slate-700 text-bpp-marine dark:text-white shadow-sm font-bold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+              }`}
+            >
+              Pegawai Non-ASN (PPNPN)
+            </button>
+          </div>
+
           {/* Error Message */}
           {error && (
-            <div
-              role="alert"
-              className="mb-5 p-3.5 bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 rounded-md text-sm font-medium text-rose-800 dark:text-rose-200 flex items-start gap-2.5"
-            >
-              <AlertCircle className="w-5 h-5 shrink-0 text-rose-600 mt-0.5" />
+            <div className="mb-4 p-3 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 rounded text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2 animate-in fade-in">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Login Form */}
-          <form onSubmit={handleSubmit} className="space-y-5">
+          {/* Form Fields with accessibility id and htmlFor */}
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label
                 htmlFor="login-username"
-                className="block text-sm font-bold text-slate-800 dark:text-slate-200 mb-1.5"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
               >
-                NIP atau Username Akun
+                {category === 'ASN' ? 'NIP (Nomor Induk Pegawai)' : 'NIK / ID PPNPN Kedinasan'}
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                  <User className="w-5 h-5" />
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <User className="w-4 h-4" />
                 </div>
                 <input
                   id="login-username"
                   name="username"
                   type="text"
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="Contoh: 198212312006041003 atau ahmad.jauhari"
-                  autoComplete="username"
-                  className="w-full min-h-[46px] pl-11 pr-4 py-2.5 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-white placeholder-slate-400 focus:border-bpp-marine"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder={category === 'ASN' ? '198212312006041003' : '3174091102960002'}
+                  className="w-full pl-9 pr-3 py-2 text-xs font-mono bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-bpp-marine focus:border-bpp-marine"
                   required
                 />
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Bisa menggunakan NIP (dengan atau tanpa spasi) maupun Username.
-              </p>
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor="login-password"
-                  className="text-sm font-bold text-slate-800 dark:text-slate-200"
+                  className="text-xs font-semibold text-slate-700 dark:text-slate-300"
                 >
-                  Password Akun
+                  Password Akun Kedinasan
                 </label>
                 <button
                   type="button"
-                  className="text-xs text-bpp-marine dark:text-blue-400 hover:underline font-semibold cursor-pointer py-1"
+                  className="text-[11px] text-bpp-marine hover:underline font-medium cursor-pointer"
                   onClick={() => setShowHelpModal(true)}
                 >
-                  Lupa atau butuh bantuan?
+                  Bantuan password?
                 </button>
               </div>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                  <Lock className="w-5 h-5" />
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <Lock className="w-4 h-4" />
                 </div>
                 <input
                   id="login-password"
@@ -178,124 +296,117 @@ export const LoginGateway: React.FC<LoginGatewayProps> = ({
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Masukkan password Anda"
-                  autoComplete="current-password"
-                  className="w-full min-h-[46px] pl-11 pr-24 py-2.5 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-white placeholder-slate-400 focus:border-bpp-marine"
+                  placeholder="••••••••"
+                  className="w-full pl-9 pr-10 py-2 text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-bpp-marine focus:border-bpp-marine"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-                  className="absolute inset-y-0 right-0 px-3 flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white cursor-pointer"
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  <span>{showPassword ? 'Tutup' : 'Lihat'}</span>
                 </button>
               </div>
             </div>
 
+            {/* Amber Button styled like BPP MHKP portal button */}
             <button
               type="submit"
-              disabled={isLoading}
-              className="w-full min-h-[48px] py-3 px-4 bg-bpp-amber hover:bg-bpp-amber-hover disabled:bg-slate-400 text-white text-base font-bold rounded-md shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              disabled={lockoutSeconds > 0}
+              className={`w-full mt-2 py-2.5 px-4 text-white text-xs font-bold rounded-md shadow-sm transition-all duration-150 flex items-center justify-center gap-2 ${
+                lockoutSeconds > 0
+                  ? 'bg-slate-400 cursor-not-allowed'
+                  : 'bg-bpp-amber hover:bg-bpp-amber-hover cursor-pointer'
+              }`}
             >
-              <span>{isLoading ? 'Memeriksa Akun...' : 'Masuk ke Portal SIM-BUSPM'}</span>
-              <ArrowRight className="w-5 h-5" />
+              <span>
+                {lockoutSeconds > 0
+                  ? `Terkunci (${lockoutSeconds} detik)`
+                  : 'Masuk Portal SIM-BUSPM'}
+              </span>
+              <ArrowRight className="w-4 h-4" />
             </button>
           </form>
 
-          {/* Quick Demo Access for 3 Roles */}
-          <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800">
-            <p className="text-xs text-slate-600 dark:text-slate-300 text-center mb-3 font-semibold">
-              Masuk Cepat (Password Awal: <code className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded font-mono">buspm2026</code>):
+          {/* Quick Demo Access with Hierarchy Roles */}
+          <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center mb-2.5 font-medium">
+              Uji Coba Cepat Berdasarkan Hirarki Jabatan:
             </p>
-            <div className="space-y-2">
-              <button
-                type="button"
-                id="quick-login-superadmin"
-                onClick={() => handleQuickLogin('zaki.it')}
-                disabled={isLoading}
-                className="w-full min-h-[44px] py-2 px-3.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-200 text-xs sm:text-sm font-bold border border-indigo-200 dark:border-indigo-800 rounded-md transition-colors text-left flex items-center justify-between gap-2 cursor-pointer"
-              >
-                <span>Zaki Abdussalam (@zaki.it)</span>
-                <span className="text-[11px] bg-indigo-700 text-white px-2 py-0.5 rounded font-semibold shrink-0">
-                  Super Admin
-                </span>
-              </button>
-
+            <div className="space-y-1.5">
               <button
                 type="button"
                 id="quick-login-jauhari"
-                onClick={() => handleQuickLogin('ahmad.jauhari')}
-                disabled={isLoading}
-                className="w-full min-h-[44px] py-2 px-3.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 text-bpp-marine dark:text-blue-200 text-xs sm:text-sm font-bold border border-blue-200 dark:border-blue-800 rounded-md transition-colors text-left flex items-center justify-between gap-2 cursor-pointer"
+                onClick={() => handleQuickLogin('emp-1')}
+                className="w-full py-1.5 px-3 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 text-bpp-marine dark:text-blue-300 text-[11px] font-bold border border-blue-200 dark:border-blue-800 rounded transition-colors text-left flex items-center justify-between cursor-pointer"
               >
-                <span>Ahmad Jauhari, S.St.Pi, M.Sc</span>
-                <span className="text-[11px] bg-bpp-marine text-white px-2 py-0.5 rounded font-semibold shrink-0">
-                  Admin Operasional
-                </span>
+                <span>Ahmad Jauhari, S.St.Pi., M.Sc. (Kepala Balai)</span>
+                <span className="text-[10px] bg-bpp-marine text-white px-1.5 py-0.2 rounded font-mono">Super Admin</span>
+              </button>
+              
+              <button
+                type="button"
+                id="quick-login-zaenal"
+                onClick={() => handleQuickLogin('emp-2')}
+                className="w-full py-1.5 px-3 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-semibold border border-slate-200 dark:border-slate-700 rounded transition-colors text-left flex items-center justify-between cursor-pointer"
+              >
+                <span>Zaenal Arifin, A.Md (Kasubbag Umum)</span>
+                <span className="text-[10px] bg-slate-600 text-white px-1.5 py-0.2 rounded font-mono">Pegawai</span>
               </button>
 
               <button
                 type="button"
-                id="quick-login-zaenal"
-                onClick={() => handleQuickLogin('zaenal.arifin')}
-                disabled={isLoading}
-                className="w-full min-h-[44px] py-2 px-3.5 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 rounded-md transition-colors text-left flex items-center justify-between gap-2 cursor-pointer"
+                id="quick-login-fajar"
+                onClick={() => handleQuickLogin('emp-7')}
+                className="w-full py-1.5 px-3 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-semibold border border-slate-200 dark:border-slate-700 rounded transition-colors text-left flex items-center justify-between cursor-pointer"
               >
-                <span>Zaenal Arifin A.Md (@zaenal.arifin)</span>
-                <span className="text-[11px] bg-slate-600 text-white px-2 py-0.5 rounded font-semibold shrink-0">
-                  User (Pegawai)
-                </span>
+                <span>Fajar Ramadhan, S.Kom. (IT / PPNPN)</span>
+                <span className="text-[10px] bg-slate-600 text-white px-1.5 py-0.2 rounded font-mono">Pegawai</span>
               </button>
             </div>
           </div>
 
+          {/* Institutional Values Badge */}
           <div className="mt-5 text-center">
-            <div className="inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
-              <ShieldCheck className="w-4 h-4 text-bpp-marine" />
+            <div className="inline-flex items-center gap-2 text-[11px] text-slate-400 font-medium">
+              <ShieldCheck className="w-3.5 h-3.5 text-bpp-marine" />
               <span>Ekonomi Biru Indonesia Emas • BerAKHLAK</span>
             </div>
           </div>
+
         </div>
 
+        {/* Bottom Help note */}
         <div className="mt-3 text-center">
-          <p className="text-xs text-white/90 drop-shadow-sm flex items-center justify-center gap-1.5 font-medium">
-            <HelpCircle className="w-4 h-4" />
-            <span>Subbagian Tata Usaha Balai Uji Standar PPMHKP Cipayung Jakarta</span>
+          <p className="text-[11px] text-white/80 drop-shadow-sm flex items-center justify-center gap-1 font-medium">
+            <HelpCircle className="w-3.5 h-3.5" />
+            <span>Subbagian Umum Balai Uji Standar PPMHKP Cipayung Jakarta</span>
           </p>
         </div>
       </div>
 
       {/* Help Modal */}
       {showHelpModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 max-w-md w-full shadow-2xl text-slate-800 dark:text-slate-200">
-            <div className="flex items-center gap-2 mb-3 text-bpp-marine dark:text-blue-400 font-bold text-base">
-              <HelpCircle className="w-5 h-5 text-bpp-amber" />
-              <span>Panduan Masuk Akun SIM-BUSPM</span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 max-w-sm w-full shadow-2xl text-slate-800 dark:text-slate-200">
+            <div className="flex items-center gap-2 mb-3 text-bpp-marine font-bold text-sm">
+              <HelpCircle className="w-4 h-4 text-bpp-amber" />
+              <span>Bantuan Akun & Sandi Kedinasan</span>
             </div>
-            <div className="space-y-3 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-              <p>
-                1. Masukkan <strong>NIP</strong> Anda (boleh pakai spasi atau tanpa spasi) atau <strong>Username</strong> (contoh: <code>zaenal.arifin</code>).
-              </p>
-              <p>
-                2. Untuk masuk pertama kali, gunakan password awal: <code className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded font-bold">buspm2026</code>.
-              </p>
-              <p>
-                3. Setelah berhasil masuk, silakan ubah password Anda melalui menu <strong>Akun Saya</strong> di pojok kanan atas.
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-slate-800">
-                Jika lupa password, hubungi Admin Operasional (Subbagian Tata Usaha) atau Tim IT Balai untuk mereset ke password awal.
-              </p>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mb-3 leading-relaxed">
+              Bagi aparatur balai yang lupa kata sandi atau mengalami kendala login, silakan hubungi <strong>Subbagian Umum / Pengelola IT Balai</strong> melalui email: <code>tu.buspm@kkp.go.id</code> atau ekstensi telepon internal <strong>(021) 8499-1234</strong>.
+            </p>
+            <div className="p-2.5 bg-slate-50 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400 mb-4">
+              *Untuk verifikasi simulasi, gunakan kata sandi kedinasan standar Anda.
             </div>
             <button
               type="button"
               onClick={() => setShowHelpModal(false)}
-              className="w-full min-h-[44px] mt-5 py-2.5 bg-bpp-marine hover:bg-bpp-marine-dark text-white text-sm font-bold rounded-md shadow-sm transition-colors cursor-pointer"
+              className="w-full py-2 bg-bpp-marine hover:bg-bpp-marine-dark text-white text-xs font-semibold rounded-md shadow-sm transition-colors cursor-pointer"
             >
-              Saya Mengerti, Tutup
+              Tutup
             </button>
           </div>
         </div>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Users, UserCheck, FlaskConical, Target, Calendar, Clock, ArrowRight, ShieldCheck, FileText, Activity, Video, ExternalLink } from 'lucide-react';
-import { Employee, ScheduleItem, ProjectItem, canManageEmployees, getRoleLabel } from '../../types';
+import { Employee, ScheduleItem, ProjectItem, hasAdminAccess } from '../../types';
 import { ActiveTab } from '../Sidebar';
 
 interface DashboardViewProps {
@@ -22,7 +22,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const activeEmployees = employees.filter((e) => e.status === 'AKTIF').length;
   const totalDivisions = 5;
   const runningProjects = projects.filter((p) => p.status === 'BERJALAN').length;
-  const isAdmin = canManageEmployees(currentUser.role);
+  const isAdmin = hasAdminAccess(currentUser.role);
 
   return (
     <div className="space-y-6">
@@ -38,7 +38,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             SIM-BUSPM — Sistem Informasi Manajemen Operasional Balai
           </h1>
           <p className="text-xs text-blue-100 mt-1 max-w-2xl leading-relaxed">
-            Selamat datang, <strong className="text-white underline">{currentUser.name}</strong> ({currentUser.jobTitle}). Anda masuk sebagai <strong>{getRoleLabel(currentUser.role)}</strong>.
+            Selamat datang, <strong className="text-white underline">{currentUser.name}</strong> ({currentUser.jobTitle}). Anda login dengan hak akses {isAdmin ? 'Kepala Balai (Super Admin)' : 'Pegawai Balai'}.
           </p>
         </div>
 

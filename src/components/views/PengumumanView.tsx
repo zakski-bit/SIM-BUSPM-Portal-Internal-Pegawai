@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Clock, Plus, Trash2 } from 'lucide-react';
-import { AnnouncementItem, Employee, canManageContent } from '../../types';
+import { AnnouncementItem, Employee, hasAdminAccess } from '../../types';
 
 interface PengumumanViewProps {
   announcements: AnnouncementItem[];
@@ -20,7 +20,7 @@ export const PengumumanView: React.FC<PengumumanViewProps> = ({
   const [summary, setSummary] = useState('');
   const [priority, setPriority] = useState<'SANGAT_PENTING' | 'UMUM' | 'INTERNAL'>('SANGAT_PENTING');
 
-  const isAdmin = canManageContent(currentUser.role);
+  const isAdmin = hasAdminAccess(currentUser.role);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

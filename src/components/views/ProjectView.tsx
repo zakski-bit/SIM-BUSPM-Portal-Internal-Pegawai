@@ -1,469 +1,378 @@
-import React, { useState, useRef, useEffect } from 'react';
-import {
-  Target,
-  CheckSquare,
-  Square,
-  AlertCircle,
-  Plus,
-  Send,
-  Calendar,
-  Trash2,
-  Paperclip,
-  Download,
-  FileText,
-  X,
-} from 'lucide-react';
-import { AttachmentItem, Employee, ProjectItem } from '../../types';
-import { api, formatFileSize } from '../../utils/api';
+import React, { useState } from 'react';
+import { Target, CheckSquare, Square, AlertCircle, Plus, Send, Calendar, Trash2 } from 'lucide-react';
+import { ProjectItem } from '../../types';
 
 interface ProjectViewProps {
   projects: ProjectItem[];
-  currentUser: Employee;
-  onRefreshData: () => Promise<void>;
+  onAddProject?: (proj: ProjectItem) => void;
+  onUpdateProjects?: (projects: ProjectItem[]) => void;
 }
 
-export const ProjectView: React.FC<ProjectViewProps> = ({
-  projects: initialProjects,
-  currentUser,
-  onRefreshData,
-}) => {
+export const ProjectView: React.FC<ProjectViewProps> = ({ projects: initialProjects, onAddProject, onUpdateProjects }) => {
   const [projects, setProjects] = useState<ProjectItem[]>(initialProjects);
-  const [activeProject, setActiveProject] = useState<ProjectItem | null>(initialProjects[0] || null);
-
+  const [activeProject, setActiveProject] = useState<ProjectItem>(initialProjects[0] || {
+    id: 'proj-1',
+    title: 'Portal Intranet SIM-BUSPM Terpadu',
+    progressPercent: 55,
+    status: 'BERJALAN',
+    leader: 'Zaenal Arifin, A.Md',
+    deadline: '30 November 2026',
+    tasks: []
+  });
   const [newQuestionText, setNewQuestionText] = useState('');
   const [showAddProjectModal, setShowAddProjectModal] = useState(false);
   const [newProjTitle, setNewProjTitle] = useState('');
-  const [newProjLeader, setNewProjLeader] = useState(currentUser.name);
+  const [newProjLeader, setNewProjLeader] = useState('Zaenal Arifin, A.Md');
   const [newProjDeadline, setNewProjDeadline] = useState('31 Desember 2026');
-  const [newProjAttachments, setNewProjAttachments] = useState<AttachmentItem[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const modalFileRef = useRef<HTMLInputElement>(null);
-  const detailFileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
+  // Keep state in sync if parent initialProjects change
+  React.useEffect(() => {
     setProjects(initialProjects);
-    if (initialProjects.length > 0) {
-      const match = activeProject ? initialProjects.find((p) => p.id === activeProject.id) : null;
-      setActiveProject(match || initialProjects[0]);
-    } else {
-      setActiveProject(null);
+    if (!initialProjects.find((p) => p.id === activeProject.id) && initialProjects.length > 0) {
+      setActiveProject(initialProjects[0]);
     }
   }, [initialProjects]);
 
-  const persistProjectTasks = async (proj: ProjectItem, updatedTasks: ProjectItem['tasks']) => {
+  const handleToggleTask = (projectId: string, taskId: string) => {
+    const updated = projects.map((p) => {
+      if (p.id !== projectId) return p;
+      const updatedTasks = p.tasks.map((t) =>
+        t.id === taskId ? { ...t, completed: !t.completed } : t
+      );
+      const completedCount = updatedTasks.filter((t) => t.completed).length;
+      const newPercent = Math.round((completedCount / updatedTasks.length) * 100);
+      return {
+        ...p,
+        tasks: updatedTasks,
+        progressPercent: newPercent
+      };
+    });
+
+    setProjects(updated);
+    if (onUpdateProjects) onUpdateProjects(updated);
+
+    setActiveProject((prev) => {
+      if (prev.id !== projectId) return prev;
+      const updatedTasks = prev.tasks.map((t) =>
+        t.id === taskId ? { ...t, completed: !t.completed } : t
+      );
+      const completedCount = updatedTasks.filter((t) => t.completed).length;
+      return {
+        ...prev,
+        tasks: updatedTasks,
+        progressPercent: Math.round((completedCount / updatedTasks.length) * 100)
+      };
+    });
+  };
+
+  const handleDeleteTask = (e: React.MouseEvent, taskId: string) => {
+    e.stopPropagation();
+    const updatedTasks = activeProject.tasks.filter((t) => t.id !== taskId);
     const completedCount = updatedTasks.filter((t) => t.completed).length;
     const newPercent = updatedTasks.length > 0 ? Math.round((completedCount / updatedTasks.length) * 100) : 0;
-    const newStatus: ProjectItem['status'] =
-      newPercent === 100 && updatedTasks.length > 0 ? 'SELESAI' : 'BERJALAN';
 
-    const optimistic: ProjectItem = {
-      ...proj,
+    const updatedProject = {
+      ...activeProject,
       tasks: updatedTasks,
-      progressPercent: newPercent,
-      status: newStatus,
+      progressPercent: newPercent
     };
-    setActiveProject(optimistic);
-    setProjects((prev) => prev.map((p) => (p.id === proj.id ? optimistic : p)));
 
-    try {
-      await api.updateProject(proj.id, {
-        tasks: updatedTasks,
-        progressPercent: newPercent,
-        status: newStatus,
-      });
-    } catch (err: any) {
-      alert(err?.message || 'Gagal menyimpan pembaruan proyek.');
-      await onRefreshData();
-    }
+    setActiveProject(updatedProject);
+    const updatedList = projects.map((p) => (p.id === activeProject.id ? updatedProject : p));
+    setProjects(updatedList);
+    if (onUpdateProjects) onUpdateProjects(updatedList);
   };
 
-  const handleToggleTask = async (taskId: string) => {
-    if (!activeProject) return;
-    const updatedTasks = activeProject.tasks.map((t) =>
-      t.id === taskId ? { ...t, completed: !t.completed } : t
-    );
-    await persistProjectTasks(activeProject, updatedTasks);
-  };
-
-  const handleDeleteTask = async (e: React.MouseEvent, taskId: string) => {
-    e.stopPropagation();
-    if (!activeProject) return;
-    const updatedTasks = activeProject.tasks.filter((t) => t.id !== taskId);
-    await persistProjectTasks(activeProject, updatedTasks);
-  };
-
-  const handleAddQuestionIssue = async (e: React.FormEvent) => {
+  const handleAddQuestionIssue = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeProject || !newQuestionText.trim()) return;
+    if (!newQuestionText.trim()) return;
+
     const newTask = {
       id: `t-${Date.now()}`,
-      text: newQuestionText.trim(),
+      text: newQuestionText,
       completed: false,
-      issue: 'Menunggu tindak lanjut',
+      issue: 'Perlu verifikasi teknis'
     };
+
+    const updatedTasks = [...activeProject.tasks, newTask];
+    const completedCount = updatedTasks.filter((t) => t.completed).length;
+    const newPercent = Math.round((completedCount / updatedTasks.length) * 100);
+
+    const updatedProject = {
+      ...activeProject,
+      tasks: updatedTasks,
+      progressPercent: newPercent
+    };
+
+    setActiveProject(updatedProject);
+    const updatedList = projects.map((p) => (p.id === activeProject.id ? updatedProject : p));
+    setProjects(updatedList);
+    if (onUpdateProjects) onUpdateProjects(updatedList);
     setNewQuestionText('');
-    await persistProjectTasks(activeProject, [...activeProject.tasks, newTask]);
   };
 
-  const handleUploadForDetail = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !activeProject) return;
-    setUploadError(null);
-    setUploading(true);
-    try {
-      await api.uploadFile(file, 'project', activeProject.id);
-      await onRefreshData();
-    } catch (err: any) {
-      setUploadError(err?.message || 'Gagal mengunggah lampiran.');
-    } finally {
-      setUploading(false);
-      if (detailFileRef.current) detailFileRef.current.value = '';
-    }
-  };
-
-  const handleUploadForModal = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadError(null);
-    setUploading(true);
-    try {
-      const att = await api.uploadFile(file, 'project');
-      setNewProjAttachments((prev) => [...prev, att]);
-    } catch (err: any) {
-      setUploadError(err?.message || 'Gagal mengunggah lampiran.');
-    } finally {
-      setUploading(false);
-      if (modalFileRef.current) modalFileRef.current.value = '';
-    }
-  };
-
-  const handleCreateProject = async (e: React.FormEvent) => {
+  const handleCreateProject = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newProjTitle.trim()) return;
-    try {
-      const { project } = await api.addProject({
-        title: newProjTitle.trim(),
-        leader: newProjLeader.trim() || currentUser.name,
-        deadline: newProjDeadline.trim(),
-        status: 'BERJALAN',
-        tasks: [{ id: `t-${Date.now()}`, text: 'Inisiasi & penyusunan dokumen awal', completed: false }],
-        attachmentIds: newProjAttachments.map((a) => a.id),
-      });
-      setNewProjTitle('');
-      setNewProjAttachments([]);
-      setShowAddProjectModal(false);
-      await onRefreshData();
-      setActiveProject(project);
-    } catch (err: any) {
-      alert(err?.message || 'Gagal membuat proyek baru.');
-    }
+
+    const newProj: ProjectItem = {
+      id: `proj-${Date.now()}`,
+      title: newProjTitle,
+      progressPercent: 0,
+      status: 'BERJALAN',
+      leader: newProjLeader,
+      deadline: newProjDeadline,
+      tasks: [
+        { id: `t-${Date.now()}-1`, text: 'Penyusunan Rencana Kerja & RAB', completed: false },
+        { id: `t-${Date.now()}-2`, text: 'Pelaksanaan Teknis Tahap 1', completed: false }
+      ]
+    };
+
+    const updatedList = [newProj, ...projects];
+    setProjects(updatedList);
+    setActiveProject(newProj);
+    if (onAddProject) onAddProject(newProj);
+    if (onUpdateProjects) onUpdateProjects(updatedList);
+    setShowAddProjectModal(false);
+    setNewProjTitle('');
   };
 
   return (
     <div className="space-y-6">
+      
+      {/* Title & Action */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Project & Capaian Kinerja Balai
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+            Manajemen Project Balai & Pelacak Isu (Project : Question)
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-            Pemantauan target kerja, daftar tugas, dan lampiran berkas proyek (Maksimal 10 MB/file)
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Pelacakan capaian milestone proyek strategis balai, checklist tugas, dan pencatatan kendala (question tracker)
           </p>
         </div>
 
         <button
-          onClick={() => {
-            setUploadError(null);
-            setShowAddProjectModal(true);
-          }}
-          className="min-h-[44px] px-4 py-2 bg-bpp-amber hover:bg-bpp-amber-hover text-white text-sm font-bold rounded-md shadow-sm flex items-center gap-2 self-start sm:self-auto cursor-pointer"
+          onClick={() => setShowAddProjectModal(true)}
+          className="px-3.5 py-2 bg-bpp-amber hover:bg-bpp-amber-hover text-white text-xs font-bold rounded-md shadow-sm transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
         >
-          <Plus className="w-5 h-5" />
-          <span>Buat Project Baru</span>
+          <Plus className="w-4 h-4" />
+          <span>Buat Proyek Baru</span>
         </button>
       </div>
 
-      {uploadError && (
-        <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-sm font-medium rounded-md flex items-center justify-between">
-          <span>{uploadError}</span>
-          <button onClick={() => setUploadError(null)} className="cursor-pointer"><X className="w-4 h-4" /></button>
-        </div>
-      )}
+      {/* Project Selector Tabs */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {projects.map((proj) => (
+          <button
+            key={proj.id}
+            onClick={() => setActiveProject(proj)}
+            className={`p-4 rounded-lg border text-left transition-all cursor-pointer ${
+              activeProject.id === proj.id
+                ? 'bg-blue-50/60 dark:bg-blue-950/40 border-bpp-marine shadow-sm'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                proj.status === 'BERJALAN'
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300'
+                  : 'bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-400'
+              }`}>
+                {proj.status}
+              </span>
+              <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-200">
+                {proj.progressPercent}%
+              </span>
+            </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Project List */}
-        <div className="lg:col-span-5 space-y-3">
-          {projects.map((p) => {
-            const isSelected = activeProject?.id === p.id;
-            return (
+            <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate">
+              {proj.title}
+            </h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              PJ: {proj.leader}
+            </p>
+
+            {/* Mini Progress */}
+            <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mt-3 overflow-hidden">
               <div
-                key={p.id}
-                onClick={() => setActiveProject(p)}
-                className={`p-4 rounded-lg border cursor-pointer transition-colors ${
-                  isSelected
-                    ? 'bg-blue-50/70 dark:bg-blue-950/30 border-bpp-marine shadow-sm'
-                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">{p.title}</h3>
-                  <span className="px-2 py-0.5 text-xs font-bold rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
-                    {p.progressPercent}%
-                  </span>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                  Ketua: <strong>{p.leader}</strong>
-                </p>
-                <div className="mt-2.5 w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-                  <div
-                    className="bg-bpp-marine h-full transition-all duration-300"
-                    style={{ width: `${p.progressPercent}%` }}
-                  />
-                </div>
-                <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span className="inline-flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5" />
-                    {p.deadline}
-                  </span>
-                  <span>{p.tasks.length} Tugas • {p.attachments?.length || 0} Lampiran</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Active Project Detail */}
-        <div className="lg:col-span-7">
-          {activeProject ? (
-            <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm space-y-5">
-              <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
-                <div>
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-bpp-marine dark:text-blue-400 uppercase">
-                    <Target className="w-4 h-4" />
-                    <span>{activeProject.status}</span>
-                  </span>
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white mt-1">
-                    {activeProject.title}
-                  </h2>
-                  <p className="text-sm text-slate-600 dark:text-slate-400">
-                    Penanggung Jawab: <strong>{activeProject.leader}</strong> • Target: {activeProject.deadline}
-                  </p>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="text-2xl font-extrabold text-bpp-marine dark:text-blue-400">
-                    {activeProject.progressPercent}%
-                  </div>
-                  <div className="text-xs text-slate-500">Selesai</div>
-                </div>
-              </div>
-
-              {/* Tasks List */}
-              <div className="space-y-2">
-                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                  Daftar Tugas & Tindak Lanjut
-                </h3>
-                {activeProject.tasks.length === 0 ? (
-                  <p className="text-sm text-slate-500 py-2">Belum ada daftar tugas.</p>
-                ) : (
-                  activeProject.tasks.map((task) => (
-                    <div
-                      key={task.id}
-                      onClick={() => handleToggleTask(task.id)}
-                      className="p-3 rounded-md border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-start justify-between gap-3 cursor-pointer"
-                    >
-                      <div className="flex items-start gap-2.5">
-                        {task.completed ? (
-                          <CheckSquare className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                        ) : (
-                          <Square className="w-5 h-5 text-slate-400 shrink-0 mt-0.5" />
-                        )}
-                        <div>
-                          <p
-                            className={`text-sm font-medium ${
-                              task.completed
-                                ? 'line-through text-slate-400'
-                                : 'text-slate-900 dark:text-white'
-                            }`}
-                          >
-                            {task.text}
-                          </p>
-                          {task.issue && !task.completed && (
-                            <span className="inline-flex items-center gap-1 text-xs text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded mt-1">
-                              <AlertCircle className="w-3 h-3" />
-                              {task.issue}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={(e) => handleDeleteTask(e, task.id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
-                        title="Hapus tugas"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              {/* Add Task */}
-              <form onSubmit={handleAddQuestionIssue} className="flex gap-2">
-                <input
-                  type="text"
-                  value={newQuestionText}
-                  onChange={(e) => setNewQuestionText(e.target.value)}
-                  placeholder="Tambah tugas atau catatan kendala baru..."
-                  className="flex-1 min-h-[42px] px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
-                />
-                <button
-                  type="submit"
-                  className="min-h-[42px] px-4 py-2 bg-bpp-marine hover:bg-bpp-marine-dark text-white text-sm font-bold rounded-md flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Send className="w-4 h-4" />
-                  <span>Tambah</span>
-                </button>
-              </form>
-
-              {/* Project Attachments (Max 10 MB) */}
-              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                    Lampiran Berkas Project (Maks. 10 MB)
-                  </h3>
-                  <input
-                    ref={detailFileRef}
-                    type="file"
-                    onChange={handleUploadForDetail}
-                    className="hidden"
-                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.png,.jpg,.jpeg,.webp,.zip"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => detailFileRef.current?.click()}
-                    disabled={uploading}
-                    className="min-h-[40px] px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-md flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Paperclip className="w-4 h-4" />
-                    <span>{uploading ? 'Mengunggah...' : 'Unggah File (Max 10MB)'}</span>
-                  </button>
-                </div>
-
-                {(!activeProject.attachments || activeProject.attachments.length === 0) ? (
-                  <p className="text-xs text-slate-500">Belum ada file terlampir pada project ini.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {activeProject.attachments.map((att) => (
-                      <a
-                        key={att.id}
-                        href={att.url}
-                        download={att.originalName}
-                        className="p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md flex items-center justify-between gap-2 text-sm hover:border-bpp-marine"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <FileText className="w-4 h-4 text-bpp-marine shrink-0" />
-                          <span className="font-semibold truncate">{att.originalName}</span>
-                          <span className="text-xs text-slate-500 shrink-0">({formatFileSize(att.sizeBytes)})</span>
-                        </div>
-                        <Download className="w-4 h-4 text-bpp-marine shrink-0" />
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
+                className="h-full bg-bpp-marine"
+                style={{ width: `${proj.progressPercent}%` }}
+              />
             </div>
-          ) : (
-            <div className="p-8 text-center text-slate-500 border border-dashed border-slate-300 rounded-lg">
-              Pilih atau buat project baru untuk melihat detailnya.
-            </div>
-          )}
-        </div>
+          </button>
+        ))}
       </div>
 
-      {/* Add Project Modal */}
+      {/* Active Project Detail & Checklist (Project : Question) */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 shadow-sm">
+        
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800 mb-5">
+          <div>
+            <div className="flex items-center gap-2">
+              <Target className="w-4 h-4 text-bpp-marine" />
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                {activeProject.title}
+              </h2>
+            </div>
+            <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <span>Penanggung Jawab: {activeProject.leader}</span>
+              <span>•</span>
+              <span className="flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                Target Selesai: {activeProject.deadline}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-slate-500">Capaian:</span>
+            <span className="text-lg font-bold font-mono text-bpp-marine">
+              {activeProject.progressPercent}%
+            </span>
+          </div>
+        </div>
+
+        {/* Task List */}
+        <div className="space-y-2 mb-6">
+          <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+            Milestone Checklist & Pelacak Tugas ({activeProject.tasks.length} item):
+          </div>
+
+          {activeProject.tasks.map((task) => (
+            <div
+              key={task.id}
+              onClick={() => handleToggleTask(activeProject.id, task.id)}
+              className={`flex items-start justify-between p-3 rounded-md border text-xs cursor-pointer transition-colors ${
+                task.completed
+                  ? 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400 line-through'
+                  : 'bg-white dark:bg-slate-850 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-bpp-marine/50'
+              }`}
+            >
+              <div className="flex items-start gap-2.5">
+                {task.completed ? (
+                  <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                ) : (
+                  <Square className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                )}
+                <span className="leading-snug">{task.text}</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {task.issue && (
+                  <span className="ml-2 px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800 rounded text-[10px] shrink-0 font-medium flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3 text-amber-500" />
+                    <span>{task.issue}</span>
+                  </span>
+                )}
+                <button
+                  onClick={(e) => handleDeleteTask(e, task.id)}
+                  title="Hapus Tugas"
+                  className="p-1 text-slate-400 hover:text-rose-500 transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Add Question / Issue Input (Project : Question) */}
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
+            Tambah Isu / Kendala Baru pada Project Ini:
+          </div>
+          <form onSubmit={handleAddQuestionIssue} className="flex flex-col sm:flex-row gap-2 w-full max-w-full">
+            <input
+              type="text"
+              value={newQuestionText}
+              onChange={(e) => setNewQuestionText(e.target.value)}
+              placeholder="Contoh: Menunggu pengadaan reagen kimia dari pihak ketiga..."
+              className="flex-1 p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white min-w-0"
+            />
+            <button
+              type="submit"
+              className="w-full sm:w-auto px-4 py-2 bg-bpp-marine hover:bg-bpp-marine-dark text-white text-xs font-semibold rounded-md shadow-sm flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <Send className="w-3 h-3" />
+              <span>Tambah Task/Issue</span>
+            </button>
+          </form>
+        </div>
+
+      </div>
+
+      {/* Modal Add Project */}
       {showAddProjectModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-6 shadow-2xl">
-            <h2 className="text-lg font-bold mb-4">Buat Project Baru</h2>
-            <form onSubmit={handleCreateProject} className="space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 max-w-md w-full shadow-2xl">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white mb-1">
+              Buat Proyek Baru Balai
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Daftarkan program kerja strategis BUSPM ke pelacak milestone
+            </p>
+
+            <form onSubmit={handleCreateProject} className="space-y-3">
               <div>
-                <label className="block text-sm font-bold mb-1">Nama Project *</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Nama Proyek
+                </label>
                 <input
                   type="text"
                   value={newProjTitle}
                   onChange={(e) => setNewProjTitle(e.target.value)}
+                  placeholder="Contoh: Digitalisasi Arsip Sertifikat Mutu"
+                  className="w-full p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
                   required
-                  className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
                 />
               </div>
+
               <div>
-                <label className="block text-sm font-bold mb-1">Penanggung Jawab</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Penanggung Jawab (PJ)
+                </label>
                 <input
                   type="text"
                   value={newProjLeader}
                   onChange={(e) => setNewProjLeader(e.target.value)}
-                  className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
+                  className="w-full p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
+                  required
                 />
               </div>
+
               <div>
-                <label className="block text-sm font-bold mb-1">Target Selesai</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Target Penyelesaian
+                </label>
                 <input
                   type="text"
                   value={newProjDeadline}
                   onChange={(e) => setNewProjDeadline(e.target.value)}
-                  className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
+                  className="w-full p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
+                  required
                 />
               </div>
 
-              <div>
-                <label className="block text-sm font-bold mb-1">Lampiran File (Opsional, Maks. 10 MB)</label>
-                <input
-                  ref={modalFileRef}
-                  type="file"
-                  onChange={handleUploadForModal}
-                  className="hidden"
-                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.png,.jpg,.jpeg,.webp,.zip"
-                />
-                <button
-                  type="button"
-                  onClick={() => modalFileRef.current?.click()}
-                  disabled={uploading}
-                  className="min-h-[40px] px-3 py-2 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Paperclip className="w-4 h-4" />
-                  <span>{uploading ? 'Mengunggah...' : 'Pilih File (Max 10MB)'}</span>
-                </button>
-                {newProjAttachments.length > 0 && (
-                  <ul className="mt-2 space-y-1 text-xs text-slate-700 dark:text-slate-300">
-                    {newProjAttachments.map((a) => (
-                      <li key={a.id}>• {a.originalName} ({formatFileSize(a.sizeBytes)})</li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 mt-4">
                 <button
                   type="button"
                   onClick={() => setShowAddProjectModal(false)}
-                  className="min-h-[42px] px-4 py-2 text-sm font-semibold bg-slate-100 dark:bg-slate-800 rounded-md cursor-pointer"
+                  className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[42px] px-5 py-2 text-sm font-bold bg-bpp-marine text-white rounded-md cursor-pointer"
+                  className="px-4 py-1.5 bg-bpp-marine hover:bg-bpp-marine-dark text-white text-xs font-bold rounded-md shadow-sm"
                 >
-                  Simpan Project
+                  Simpan Proyek
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
     </div>
   );
 };

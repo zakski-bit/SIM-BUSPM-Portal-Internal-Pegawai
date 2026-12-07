@@ -11,9 +11,9 @@ import {
   FolderOpen,
   Megaphone,
   ExternalLink,
-  ShieldCheck,
+  ShieldAlert
 } from 'lucide-react';
-import { Employee, canManageEmployees, isSuperAdmin } from '../types';
+import { Employee, hasAdminAccess } from '../types';
 
 export type ActiveTab =
   | 'dashboard'
@@ -38,40 +38,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   onTabChange,
   currentUser,
-  unreadChatCount = 0,
+  unreadChatCount = 3
 }) => {
-  const canManage = canManageEmployees(currentUser.role);
-  const superAdmin = isSuperAdmin(currentUser.role);
+  const isAdmin = hasAdminAccess(currentUser.role);
 
   const menuItems = [
-    { id: 'dashboard', label: 'Beranda', icon: LayoutDashboard },
-    { id: 'pegawai', label: 'Data Pegawai', icon: Users, adminOnlyBadge: canManage ? 'Kelola' : undefined },
-    { id: 'struktural', label: 'Struktur Organisasi', icon: GitFork },
-    { id: 'divisi', label: 'Divisi / Lab', icon: FlaskConical },
-    { id: 'chat', label: 'Chat & Diskusi', icon: MessageSquare, badge: unreadChatCount },
-    { id: 'jadwal', label: 'Jadwal Kegiatan', icon: Calendar },
-    { id: 'catatan', label: 'Catatan & Memo', icon: FileText },
-    { id: 'project', label: 'Project Balai', icon: Target },
-    { id: 'docs', label: 'Dokumen & SOP', icon: FolderOpen },
-    { id: 'pengumuman', label: 'Pengumuman', icon: Megaphone },
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'pegawai', label: 'Pegawai', icon: Users, adminOnlyBadge: isAdmin ? 'Kelola' : undefined },
+    { id: 'struktural', label: 'Struktural', icon: GitFork },
+    { id: 'divisi', label: 'Divisi / LAB', icon: FlaskConical },
+    { id: 'chat', label: 'Chat & Grup', icon: MessageSquare, badge: unreadChatCount },
+    { id: 'jadwal', label: 'Jadwal', icon: Calendar },
+    { id: 'catatan', label: 'Catatan', icon: FileText },
+    { id: 'project', label: 'Project', icon: Target },
+    { id: 'docs', label: 'Docs', icon: FolderOpen },
+    { id: 'pengumuman', label: 'Pengumuman', icon: Megaphone }
   ];
 
   return (
-    <aside className="w-64 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between py-4 select-none transition-colors">
-      <div className="px-3 space-y-1.5">
-        <div className="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center justify-between">
-          <span>Menu Utama</span>
-          {superAdmin ? (
-            <span className="text-[11px] text-indigo-700 dark:text-indigo-300 font-bold flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Super Admin</span>
+    <aside className="w-60 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between py-4 select-none transition-colors">
+      
+      {/* Menu List */}
+      <div className="px-3 space-y-1">
+        <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+          <span>Modul SIM-BUSPM</span>
+          {isAdmin && (
+            <span className="text-[10px] text-bpp-amber font-bold flex items-center gap-0.5">
+              <ShieldAlert className="w-3 h-3" />
+              <span>Admin</span>
             </span>
-          ) : canManage ? (
-            <span className="text-[11px] text-bpp-marine dark:text-blue-300 font-bold flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Admin Ops</span>
-            </span>
-          ) : null}
+          )}
         </div>
 
         {menuItems.map((item) => {
@@ -81,61 +77,63 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               key={item.id}
               onClick={() => onTabChange(item.id as ActiveTab)}
-              className={`w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 text-sm font-semibold rounded-md transition-colors cursor-pointer ${
+              className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                 isActive
                   ? 'bg-bpp-marine text-white shadow-sm'
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
+              <div className="flex items-center gap-2.5">
+                <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
                 <span>{item.label}</span>
               </div>
-
+              
               <div className="flex items-center gap-1">
                 {item.adminOnlyBadge && (
-                  <span
-                    className={`text-[11px] font-bold px-2 py-0.5 rounded font-mono ${
-                      isActive ? 'bg-white/20 text-white' : 'bg-blue-50 text-bpp-marine dark:bg-blue-950 dark:text-blue-300'
-                    }`}
-                  >
+                  <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded font-mono ${
+                    isActive ? 'bg-white/20 text-white' : 'bg-blue-50 text-bpp-marine dark:bg-blue-950 dark:text-blue-300'
+                  }`}>
                     {item.adminOnlyBadge}
                   </span>
                 )}
-                {item.badge && item.badge > 0 ? (
+                {item.badge && item.badge > 0 && (
                   <span
-                    className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                      isActive ? 'bg-white text-bpp-marine' : 'bg-bpp-amber text-white'
+                    className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
+                      isActive
+                        ? 'bg-white text-bpp-marine'
+                        : 'bg-bpp-amber text-white'
                     }`}
                   >
                     {item.badge}
                   </span>
-                ) : null}
+                )}
               </div>
             </button>
           );
         })}
       </div>
 
+      {/* Bottom Institutional Info */}
       <div className="px-3 pt-4 border-t border-slate-200 dark:border-slate-800">
-        <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-md">
-          <p className="text-xs font-bold text-slate-800 dark:text-slate-200 mb-0.5">
+        <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-md">
+          <p className="text-[11px] font-bold text-slate-800 dark:text-slate-200 mb-0.5">
             Balai Uji Standar PPMHKP
           </p>
-          <p className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
             Jl. Raya Setu No. 1, Cipayung, Jakarta Timur 13880
           </p>
           <a
             href="https://kkp.go.id"
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-bpp-marine dark:text-blue-400 hover:underline"
+            className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-bpp-marine dark:text-blue-400 hover:underline"
           >
             <span>Portal Resmi KKP RI</span>
-            <ExternalLink className="w-3.5 h-3.5" />
+            <ExternalLink className="w-3 h-3" />
           </a>
         </div>
       </div>
+
     </aside>
   );
 };
