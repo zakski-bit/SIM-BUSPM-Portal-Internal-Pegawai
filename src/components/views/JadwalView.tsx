@@ -16,7 +16,7 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [showModal, setShowModal] = useState(false);
   const [title, setTitle] = useState('');
-  const [dateStr, setDateStr] = useState('25 NOV');
+  const [dateStr, setDateStr] = useState(new Date().toISOString().slice(0, 10));
   const [timeStr, setTimeStr] = useState('09:00');
   const [location, setLocation] = useState('Ruang Rapat 2 (Lt. 2)');
   const [category, setCategory] = useState<'RAPAT' | 'UJI_LAB' | 'AUDIT_ISO' | 'TOWN_HALL'>('RAPAT');
@@ -29,13 +29,14 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
     e.preventDefault();
     if (!title.trim()) return;
 
-    const hasYear = /\b\d{4}\b/.test(dateStr);
-    const fullDateTime = hasYear ? `${dateStr}, ${timeStr} WIB` : `${dateStr} 2026, ${timeStr} WIB`;
+    const parsedDate = new Date(`${dateStr}T00:00:00`);
+    const displayDate = parsedDate.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    const fullDateTime = `${dateStr} ${timeStr} WIB`;
 
     const newItem: ScheduleItem = {
       id: `sch-${Date.now()}`,
       title,
-      dateStr,
+      dateStr: displayDate,
       timeStr,
       fullDateTime,
       location,
@@ -186,10 +187,10 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Tanggal (misal: 25 NOV)
+                  Tanggal *
                   </label>
                   <input
-                    type="text"
+                    type="date"
                     value={dateStr}
                     onChange={(e) => setDateStr(e.target.value)}
                     className="w-full p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"

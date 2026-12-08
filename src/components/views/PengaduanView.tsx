@@ -15,6 +15,7 @@ export const PengaduanView: React.FC<PengaduanViewProps> = ({ complaints, curren
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [category, setCategory] = useState(CATEGORIES[0]);
+  const [attachment, setAttachment] = useState<{ name: string; dataUrl: string; type: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const visibleComplaints = canManageContent(currentUser.role)
     ? complaints
@@ -24,9 +25,10 @@ export const PengaduanView: React.FC<PengaduanViewProps> = ({ complaints, curren
     event.preventDefault();
     setSaving(true);
     try {
-      await api.addComplaint({ title, category, details });
+      await api.addComplaint({ title, category, details, attachmentDataUrl: attachment?.dataUrl, attachmentName: attachment?.name });
       setTitle('');
       setDetails('');
+      setAttachment(null);
       await onRefreshData();
     } catch (error: any) {
       alert(error?.message || 'Pengaduan gagal disimpan.');
@@ -65,6 +67,17 @@ export const PengaduanView: React.FC<PengaduanViewProps> = ({ complaints, curren
         <label className="block text-sm font-semibold">Kronologi / keterangan
           <textarea value={details} onChange={(event) => setDetails(event.target.value)} maxLength={2000} required rows={4} className="mt-1 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 font-normal" placeholder="Jelaskan situasi dan waktu kejadian secara singkat." />
         </label>
+        <label className="block text-sm font-semibold">Foto atau video (opsional)
+          <input type="file" accept="image/*,video/*" onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            if (file.size > 10 * 1024 * 1024) { alert('Lampiran maksimal 10 MB.'); event.currentTarget.value = ''; return; }
+            const reader = new FileReader();
+            reader.onload = () => setAttachment({ name: file.name, dataUrl: String(reader.result), type: file.type });
+            reader.readAsDataURL(file);
+          }} className="mt-1 block w-full text-sm" />
+          {attachment && <span className="mt-1 block text-xs text-slate-500">Terpilih: {attachment.name}</span>}
+        </label>
         <div className="flex justify-end">
           <button disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-bpp-marine px-4 text-sm font-bold text-white disabled:opacity-60"><Send className="w-4 h-4" />{saving ? 'Menyimpan...' : 'Simpan laporan demo'}</button>
         </div>
@@ -88,6 +101,9 @@ export const PengaduanView: React.FC<PengaduanViewProps> = ({ complaints, curren
             </div>
             {canManageContent(currentUser.role) && <p className="mt-2 text-xs text-slate-500">Pelapor: {complaint.authorName}</p>}
             <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-300">{complaint.details}</p>
+            {complaint.attachmentDataUrl && (complaint.attachmentName?.match(/\.(mp4|webm|mov)$/i)
+              ? <video controls className="mt-3 max-h-64 max-w-full" src={complaint.attachmentDataUrl} />
+              : <img className="mt-3 max-h-64 rounded-md" src={complaint.attachmentDataUrl} alt={complaint.attachmentName || 'Lampiran pengaduan'} />)}
           </article>
         ))}
       </section>

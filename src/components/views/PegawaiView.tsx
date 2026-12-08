@@ -64,6 +64,9 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({
   const [formPhone, setFormPhone] = useState('');
   const [formStatus, setFormStatus] = useState<EmployeeStatus>('AKTIF');
   const [formNote, setFormNote] = useState('✓');
+  const [formAvatar, setFormAvatar] = useState('');
+  const [formBirthDate, setFormBirthDate] = useState('');
+  const [formSalaryDate, setFormSalaryDate] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -108,6 +111,9 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({
     setFormPhone('-');
     setFormStatus('AKTIF');
     setFormNote('✓');
+    setFormAvatar('');
+    setFormBirthDate('');
+    setFormSalaryDate('');
     setFormError(null);
     setShowModal(true);
   };
@@ -125,6 +131,9 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({
     setFormPhone(emp.phone);
     setFormStatus(emp.status);
     setFormNote(emp.verificationNote || '');
+    setFormAvatar(emp.avatarUrl || '');
+    setFormBirthDate(emp.birthDate || '');
+    setFormSalaryDate(emp.nextSalaryReviewDate || '');
     setFormError(null);
     setShowModal(true);
   };
@@ -165,6 +174,9 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({
         phone: formPhone.trim() || '-',
         status: formStatus,
         verificationNote: formNote.trim(),
+        avatarUrl: formAvatar,
+        birthDate: formBirthDate,
+        nextSalaryReviewDate: formSalaryDate,
       };
 
       if (editingEmp) {
@@ -510,6 +522,26 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({
                   className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
                 />
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className="text-sm font-bold">Foto Pegawai
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    if (file.size > 2 * 1024 * 1024) { setFormError('Foto maksimal 2 MB.'); return; }
+                    const reader = new FileReader();
+                    reader.onload = () => setFormAvatar(String(reader.result || ''));
+                    reader.readAsDataURL(file);
+                  }} className="mt-1 block w-full text-xs font-normal" />
+                </label>
+                <label className="text-sm font-bold">Tanggal lahir
+                  <input type="date" value={formBirthDate} onChange={(e) => setFormBirthDate(e.target.value)} className="mt-1 min-h-10 w-full rounded border border-slate-300 bg-white px-2 text-sm dark:bg-slate-800" />
+                </label>
+                <label className="text-sm font-bold">Tanggal KGB berikutnya
+                  <input type="date" value={formSalaryDate} onChange={(e) => setFormSalaryDate(e.target.value)} className="mt-1 min-h-10 w-full rounded border border-slate-300 bg-white px-2 text-sm dark:bg-slate-800" />
+                </label>
+              </div>
+              {formAvatar && <img src={formAvatar} alt="Pratinjau foto pegawai" className="h-16 w-16 rounded-full object-cover" />}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

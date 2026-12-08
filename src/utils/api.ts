@@ -345,7 +345,7 @@ export const api = {
         `Format file "${ext}" tidak diizinkan. Gunakan PDF, Word, Excel, PowerPoint, PNG/JPG, TXT, CSV, atau ZIP.`
       );
     }
-    if (file.size > MAX_UPLOAD_BYTES && module !== 'docs') {
+    if (file.size > MAX_UPLOAD_BYTES) {
       throw new Error(`Ukuran file (${formatFileSize(file.size)}) melebihi batas maksimal 10 MB.`);
     }
     if (file.size === 0) {
@@ -529,7 +529,7 @@ export const api = {
     return { ok: true };
   },
 
-  addComplaint: async (data: { title: string; category: string; details: string }): Promise<{ complaint: InternalComplaint }> => {
+  addComplaint: async (data: { title: string; category: string; details: string; attachmentDataUrl?: string; attachmentName?: string }): Promise<{ complaint: InternalComplaint }> => {
     const state = loadState();
     const user = getCurrentUserOrThrow(state);
     const complaint: InternalComplaint = {
@@ -540,6 +540,8 @@ export const api = {
       authorId: user.id,
       authorName: user.name,
       createdAt: new Date().toLocaleString('id-ID'),
+      attachmentDataUrl: data.attachmentDataUrl,
+      attachmentName: data.attachmentName,
     };
     if (!complaint.title || !complaint.details) throw new Error('Judul dan kronologi wajib diisi.');
     state.complaints.unshift(complaint);

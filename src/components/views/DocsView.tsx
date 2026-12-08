@@ -63,6 +63,8 @@ export const DocsView: React.FC<DocsViewProps> = ({
     setUploadError(null);
     setUploading(true);
     try {
+      const tooLarge = files.find((file) => file.size > 10 * 1024 * 1024);
+      if (tooLarge) throw new Error(`${tooLarge.name} melebihi batas 10 MB. Pilih berkas lain.`);
       const attachments: AttachmentItem[] = [];
       for (const file of files) attachments.push(await api.uploadFile(file, 'docs'));
       setUploadedAttachments(attachments);
@@ -223,12 +225,12 @@ export const DocsView: React.FC<DocsViewProps> = ({
               )}
             </div>
           ))}
-          {canDelete && !showCategoryInput && (
+          {!showCategoryInput && (
             <button type="button" onClick={() => setShowCategoryInput(true)} className="min-h-[42px] px-3 py-1.5 rounded-md border border-dashed border-slate-400 text-slate-700 dark:text-slate-300 text-xs font-bold inline-flex items-center gap-1.5">
               <FolderPlus className="w-4 h-4" /> Tambah folder
             </button>
           )}
-          {canDelete && showCategoryInput && (
+          {showCategoryInput && (
             <form onSubmit={handleAddCategory} className="flex items-center gap-1.5">
               <input autoFocus value={newCategoryName} onChange={(event) => setNewCategoryName(event.target.value)} maxLength={40} required placeholder="Nama folder" className="min-h-[42px] w-40 px-3 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
               <button className="min-h-[42px] px-3 rounded-md bg-bpp-marine text-white text-xs font-bold">Simpan</button>
@@ -305,7 +307,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
 
             <form onSubmit={handleAddSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-bold mb-1">Pilih berkas (tanpa batas 10 MB)</label>
+                <label className="block text-sm font-bold mb-1">Pilih berkas atau folder</label>
                 {uploadError && (
                   <div className="mb-2 p-2.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-md flex items-center gap-1.5">
                     <AlertCircle className="w-4 h-4 shrink-0" />

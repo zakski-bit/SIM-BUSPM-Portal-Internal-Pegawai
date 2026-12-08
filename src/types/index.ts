@@ -30,6 +30,8 @@ export interface Employee {
   phone: string;
   status: EmployeeStatus;
   avatarUrl: string;
+  birthDate?: string;
+  nextSalaryReviewDate?: string;
   verificationNote?: string;
   mustChangePassword?: boolean;
 }
@@ -134,6 +136,8 @@ export interface InternalComplaint {
   authorId: string;
   authorName: string;
   createdAt: string;
+  attachmentDataUrl?: string;
+  attachmentName?: string;
 }
 
 // 3-Role Access Control Helpers

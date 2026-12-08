@@ -265,6 +265,7 @@ export const App: React.FC = () => {
               employees={employees}
               schedules={schedules}
               projects={projects}
+              announcements={announcements}
               onNavigateTab={setActiveTab}
             />
           )}

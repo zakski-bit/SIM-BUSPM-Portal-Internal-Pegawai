@@ -258,6 +258,14 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
                   <div className="text-xs text-slate-500">Selesai</div>
                 </div>
               </div>
+              <label className="block text-sm font-semibold">Progres project: {activeProject.progressPercent}%
+                <input aria-label="Progres project dalam persen" type="range" min="0" max="100" step="5" value={activeProject.progressPercent} onChange={async (event) => {
+                  const progressPercent = Number(event.target.value);
+                  const updated = { ...activeProject, progressPercent, status: progressPercent === 100 ? 'SELESAI' as const : 'BERJALAN' as const };
+                  setActiveProject(updated); setProjects(prev => prev.map(project => project.id === updated.id ? updated : project));
+                  await api.updateProject(updated.id, { progressPercent: updated.progressPercent, status: updated.status });
+                }} className="mt-2 block w-full accent-[#0066B3]" />
+              </label>
 
               {/* Tasks List */}
               <div className="space-y-2">

@@ -18,6 +18,13 @@ html {
   }
 }
 
+/* Required form fields get a consistent marker without repeating static help text. */
+label:has(:required)::before {
+  content: '* ';
+  color: #dc2626;
+  font-weight: 700;
+}
+
 /* Custom thin scrollbars */
 ::-webkit-scrollbar {
   width: 7px;

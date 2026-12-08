@@ -1,6 +1,6 @@
 import React from 'react';
 import { Users, UserCheck, FlaskConical, Target, Calendar, Clock, ArrowRight, ShieldCheck, FileText, Activity, Video, ExternalLink } from 'lucide-react';
-import { Employee, ScheduleItem, ProjectItem, canManageEmployees, getRoleLabel } from '../../types';
+import { Employee, ScheduleItem, ProjectItem, AnnouncementItem, canManageEmployees, getRoleLabel } from '../../types';
 import { ActiveTab } from '../Sidebar';
 
 interface DashboardViewProps {
@@ -8,6 +8,7 @@ interface DashboardViewProps {
   employees: Employee[];
   schedules: ScheduleItem[];
   projects: ProjectItem[];
+  announcements: AnnouncementItem[];
   onNavigateTab: (tab: ActiveTab) => void;
 }
 
@@ -16,13 +17,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   employees,
   schedules,
   projects,
+  announcements,
   onNavigateTab
 }) => {
   const totalEmployees = employees.length;
-  const activeEmployees = employees.filter((e) => e.status === 'AKTIF').length;
+  const leaveEmployees = employees.filter((e) => e.status === 'IZIN').length;
+  const vacationEmployees = employees.filter((e) => e.status === 'CUTI').length;
   const totalDivisions = 5;
   const runningProjects = projects.filter((p) => p.status === 'BERJALAN').length;
   const isAdmin = canManageEmployees(currentUser.role);
+  const today = new Date();
+  const upcomingReminders = employees.flatMap((employee) => {
+    const reminders: { id: string; label: string; employee: string; days: number }[] = [];
+    if (employee.birthDate) {
+      const [, month, day] = employee.birthDate.split('-').map(Number);
+      const nextBirthday = new Date(today.getFullYear(), month - 1, day);
+      if (nextBirthday < new Date(today.getFullYear(), today.getMonth(), today.getDate())) nextBirthday.setFullYear(today.getFullYear() + 1);
+      const days = Math.ceil((nextBirthday.getTime() - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86400000);
+      if (days <= 30) reminders.push({ id: `${employee.id}-birthday`, label: 'Ulang tahun', employee: employee.name, days });
+    }
+    if (employee.nextSalaryReviewDate) {
+      const date = new Date(`${employee.nextSalaryReviewDate}T00:00:00`);
+      const days = Math.ceil((date.getTime() - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86400000);
+      if (days >= 0 && days <= 30) reminders.push({ id: `${employee.id}-kgb`, label: 'Kenaikan gaji berkala', employee: employee.name, days });
+    }
+    return reminders;
+  }).sort((a, b) => a.days - b.days);
 
   return (
     <div className="space-y-6">
@@ -59,8 +79,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* 4 Metric Cards (Matching screenshot: Total pegawai 10, Pegawai aktif 9, Divisi 5, Project berjalan 2) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Summary metrics */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         
         {/* Metric 1 */}
         <div
@@ -87,20 +107,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-lg shadow-sm transition-colors hover:border-bpp-marine/50 cursor-pointer"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Pegawai aktif</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Sedang izin</span>
             <div className="p-1.5 bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 rounded">
               <UserCheck className="w-4 h-4" />
             </div>
           </div>
           <div className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            {activeEmployees}
+            {leaveEmployees}
           </div>
           <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1">
-            {totalEmployees - activeEmployees} personil cuti resmi
+            Pegawai dengan status izin
           </p>
         </div>
 
-        {/* Metric 3 */}
+        <div onClick={() => onNavigateTab('pegawai')} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-lg shadow-sm hover:border-bpp-marine/50 cursor-pointer">
+          <div className="flex items-center justify-between mb-2"><span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Sedang cuti</span><div className="p-1.5 bg-amber-50 dark:bg-amber-950 text-bpp-amber rounded"><Calendar className="w-4 h-4" /></div></div>
+          <div className="text-3xl font-extrabold text-slate-900 dark:text-white">{vacationEmployees}</div>
+          <p className="text-[11px] text-slate-500 mt-1">Pegawai dengan status cuti</p>
+        </div>
+
+        {/* Metric 4 */}
         <div
           onClick={() => onNavigateTab('divisi')}
           className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-lg shadow-sm transition-colors hover:border-bpp-marine/50 cursor-pointer"
@@ -119,7 +145,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         </div>
 
-        {/* Metric 4 */}
+        {/* Metric 5 */}
         <div
           onClick={() => onNavigateTab('project')}
           className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-lg shadow-sm transition-colors hover:border-bpp-marine/50 cursor-pointer"
@@ -138,6 +164,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         </div>
 
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <section className="lg:col-span-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+          <div className="flex items-center justify-between mb-3"><h2 className="font-bold">Pengumuman penting</h2><button onClick={() => onNavigateTab('pengumuman')} className="text-sm text-bpp-marine">Semua pengumuman</button></div>
+          {announcements.filter(a => a.priority === 'SANGAT_PENTING').slice(0,3).map(a => <article key={a.id} className="border-t border-slate-100 dark:border-slate-800 py-3"><strong>{a.title}</strong><p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{a.summary}</p></article>)}
+          {!announcements.some(a => a.priority === 'SANGAT_PENTING') && <p className="text-sm text-slate-500">Tidak ada pengumuman penting saat ini.</p>}
+        </section>
+        <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+          <h2 className="font-bold mb-3">Pengingat pegawai</h2>
+          {upcomingReminders.slice(0,8).map(reminder => <p key={reminder.id} className="border-t border-slate-100 dark:border-slate-800 py-2 text-sm"><strong>{reminder.employee}</strong><span className="block text-xs text-slate-500">{reminder.label} · {reminder.days === 0 ? 'Hari ini' : `${reminder.days} hari lagi`}</span></p>)}
+          {upcomingReminders.length === 0 && <p className="text-sm text-slate-500">Belum ada ulang tahun atau KGB dalam 30 hari. Atur tanggalnya melalui Data Pegawai.</p>}
+        </section>
       </div>
 
       {/* Main Grid: Jadwal Terdekat & Progres Project (Matching screenshot) */}
