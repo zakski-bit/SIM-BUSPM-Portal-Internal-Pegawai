@@ -18,11 +18,73 @@ html {
   }
 }
 
-/* Required form fields get a consistent marker without repeating static help text. */
-label:has(:required)::before {
-  content: '* ';
-  color: #dc2626;
-  font-weight: 700;
+@layer base {
+  /* Native pickers (date, select, scrollbar) follow the active theme. */
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/*
+ * Global UI standards. Use these classes for every form and dialog so the
+ * portal stays consistent. Touch targets are >= 44px on touch screens (WCAG 2.5.5).
+ */
+@layer components {
+  .field { @apply flex min-w-0 flex-col gap-1.5; }
+  .field-label { @apply text-sm font-semibold text-slate-800 dark:text-slate-200; }
+  .field-label--required::after { content: ' *'; @apply text-rose-600 dark:text-rose-400; }
+  .field-hint { @apply text-xs text-slate-500 dark:text-slate-400; }
+
+  .field-input {
+    @apply min-h-[44px] w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900
+           placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100
+           disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .field-input[aria-invalid='true'] { @apply border-rose-500; }
+
+  /* Native file input with a styled button; the file name truncates instead of wrapping. */
+  .field-file { @apply text-sm text-slate-600 dark:text-slate-300 min-h-[44px] w-full; }
+  .field-file::file-selector-button {
+    @apply mr-3 min-h-[36px] cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-3 text-sm font-semibold
+           text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700;
+  }
+
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold
+           transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary { @apply btn bg-bpp-marine text-white hover:bg-bpp-marine-dark; }
+  .btn-accent { @apply btn bg-bpp-amber text-white hover:bg-bpp-amber-hover; }
+  .btn-secondary {
+    @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50
+           dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700;
+  }
+  .btn-icon {
+    @apply inline-flex h-10 w-10 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100
+           dark:text-slate-300 dark:hover:bg-slate-800;
+  }
+
+  .alert { @apply rounded-md border px-3 py-2.5 text-sm; }
+  .alert-error { @apply alert border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200; }
+  .alert-success { @apply alert border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200; }
+
+  .modal-backdrop {
+    @apply fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-0 sm:items-center sm:p-4;
+  }
+  .modal-panel {
+    @apply flex max-h-[100dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-lg border border-slate-200 bg-white
+           shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:max-h-[90dvh] sm:rounded-lg;
+  }
+  .modal-header { @apply flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5 dark:border-slate-800; }
+  .modal-body { @apply flex-1 space-y-4 overflow-y-auto px-5 py-4; }
+  .modal-footer { @apply flex flex-col-reverse gap-2 border-t border-slate-200 px-5 py-3.5 dark:border-slate-800 sm:flex-row sm:justify-end; }
 }
 
 /* Custom thin scrollbars */

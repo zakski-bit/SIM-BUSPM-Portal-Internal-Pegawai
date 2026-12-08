@@ -180,7 +180,7 @@ export const LoginGateway: React.FC<LoginGatewayProps> = ({
             </button>
           </form>
 
-          {/* Quick Demo Access */}
+          {import.meta.env.DEV && (
           <div className="mt-4 pt-3.5 border-t border-slate-200 dark:border-slate-800">
             <p className="text-[11px] text-slate-600 dark:text-slate-300 text-center mb-2 font-semibold">
               Masuk Cepat (Password: <code className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded font-mono">buspm2026</code>)
@@ -213,6 +213,7 @@ export const LoginGateway: React.FC<LoginGatewayProps> = ({
               </button>
             </div>
           </div>
+          )}
 
           <div className="mt-3.5 text-center">
             <div className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
@@ -240,13 +241,10 @@ export const LoginGateway: React.FC<LoginGatewayProps> = ({
                 1. Masukkan <strong>NIP</strong> Anda (boleh pakai spasi atau tanpa spasi) atau <strong>Username</strong> (contoh: <code>zaenal.arifin</code>).
               </p>
               <p>
-                2. Untuk masuk pertama kali, gunakan password awal: <code className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded font-bold">buspm2026</code>.
-              </p>
-              <p>
-                3. Setelah berhasil masuk, silakan ubah password Anda melalui menu <strong>Akun Saya</strong> di pojok kanan atas.
+                2. Password awal diberikan oleh Admin. Setelah masuk, ubah melalui menu <strong>Akun Saya</strong>.
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-slate-800">
-                Jika lupa password, hubungi Admin Operasional (Subbagian Tata Usaha) atau Tim IT Balai untuk mereset ke password awal.
+                Lupa password? Hubungi Admin Operasional.
               </p>
             </div>
             <button

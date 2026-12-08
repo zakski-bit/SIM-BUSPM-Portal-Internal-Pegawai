@@ -1,16 +1,5 @@
-import React, { useState } from 'react';
-import {
-  Search,
-  HelpCircle,
-  Send,
-  CheckCircle2,
-  Plus,
-  Edit2,
-  Trash2,
-  ShieldCheck,
-  KeyRound,
-  X,
-} from 'lucide-react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { Search, Send, Plus, Pencil, Trash2, ShieldCheck, KeyRound, X } from 'lucide-react';
 import {
   Employee,
   EmployeeCategory,
@@ -38,418 +27,439 @@ const DIVISION_OPTIONS = [
   { id: 'div-standar', name: 'Kelompok Jabatan Fungsional & Standar Mutu' },
 ];
 
-export const PegawaiView: React.FC<PegawaiViewProps> = ({
-  employees,
-  currentUser,
-  onRefreshData,
-  searchFilter = '',
-}) => {
-  const [selectedDivision, setSelectedDivision] = useState<string>('ALL');
+const DIVISION_FILTERS = [
+  { id: 'ALL', name: 'Semua Unit' },
+  { id: 'Pimpinan Balai', name: 'Pimpinan' },
+  { id: 'Tata Usaha', name: 'Tata Usaha' },
+  { id: 'Lab Kimia', name: 'Lab Kimia' },
+  { id: 'Lab Mikrobiologi', name: 'Lab Mikrobiologi' },
+  { id: 'Lab Patologi', name: 'Lab Patologi' },
+  { id: 'Fungsional', name: 'Jabatan Fungsional' },
+];
+
+const STATUS_LABEL: Record<EmployeeStatus, string> = {
+  AKTIF: 'Aktif',
+  CUTI: 'Cuti',
+  DINAS_LUAR: 'Dinas Luar',
+  IZIN: 'Izin',
+};
+
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const PHOTO_SIZE = 256;
+
+interface EmployeeForm {
+  name: string;
+  username: string;
+  nipNik: string;
+  category: EmployeeCategory;
+  role: UserRole;
+  jobTitle: string;
+  divisionName: string;
+  email: string;
+  status: EmployeeStatus;
+  avatarUrl: string;
+  birthDate: string;
+  nextSalaryReviewDate: string;
+}
+
+const EMPTY_FORM: EmployeeForm = {
+  name: '',
+  username: '',
+  nipNik: '',
+  category: 'ASN',
+  role: 'USER',
+  jobTitle: '',
+  divisionName: 'Subbagian Tata Usaha',
+  email: '',
+  status: 'AKTIF',
+  avatarUrl: '',
+  birthDate: '',
+  nextSalaryReviewDate: '',
+};
+
+/** Resize and re-encode the photo in the browser so the stored image stays small. */
+const toSquareJpeg = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.width, img.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = PHOTO_SIZE;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        URL.revokeObjectURL(url);
+        reject(new Error('Foto tidak dapat diproses.'));
+        return;
+      }
+      ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('File bukan gambar yang valid.'));
+    };
+    img.src = url;
+  });
+
+const StatusBadge: React.FC<{ status: EmployeeStatus }> = ({ status }) => (
+  <span
+    className={`inline-block rounded border px-2 py-0.5 text-xs font-medium ${
+      status === 'AKTIF'
+        ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/40 dark:bg-emerald-950/60 dark:text-emerald-300'
+        : status === 'DINAS_LUAR'
+          ? 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800/40 dark:bg-blue-950/60 dark:text-blue-300'
+          : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/40 dark:bg-amber-950/60 dark:text-amber-300'
+    }`}
+  >
+    {STATUS_LABEL[status]}
+  </span>
+);
+
+const Avatar: React.FC<{ src?: string; size: 'sm' | 'lg' }> = ({ src, size }) => {
+  const dim = size === 'sm' ? 'h-8 w-8' : 'h-16 w-16';
+  return src ? (
+    <img src={src} alt="" width={64} height={64} loading="lazy" decoding="async" className={`${dim} shrink-0 rounded-full border border-slate-200 object-cover dark:border-slate-700`} />
+  ) : (
+    <svg viewBox="0 0 32 32" aria-hidden="true" className={`${dim} shrink-0 text-bpp-marine dark:text-blue-400`}>
+      <circle cx="16" cy="16" r="15" fill="currentColor" fillOpacity="0.1" stroke="currentColor" strokeOpacity="0.2" />
+      <circle cx="16" cy="12" r="4.5" fill="currentColor" fillOpacity="0.75" />
+      <path d="M8.5 24.5c1.5-3.5 4.2-5 7.5-5s6 1.5 7.5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeOpacity="0.75" />
+    </svg>
+  );
+};
+
+export const PegawaiView: React.FC<PegawaiViewProps> = ({ employees, currentUser, onRefreshData, searchFilter = '' }) => {
+  const [selectedDivision, setSelectedDivision] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState(searchFilter);
+  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const [questionText, setQuestionText] = useState('');
-  const [questionSubmitted, setQuestionSubmitted] = useState(false);
+  // Correction request
+  const [correction, setCorrection] = useState('');
+  const [sendingCorrection, setSendingCorrection] = useState(false);
 
-  // CRUD Modal State
-  const [showModal, setShowModal] = useState(false);
-  const [editingEmp, setEditingEmp] = useState<Employee | null>(null);
-  const [formName, setFormName] = useState('');
-  const [formUsername, setFormUsername] = useState('');
-  const [formNip, setFormNip] = useState('');
-  const [formCategory, setFormCategory] = useState<EmployeeCategory>('ASN');
-  const [formRole, setFormRole] = useState<UserRole>('USER');
-  const [formJobTitle, setFormJobTitle] = useState('');
-  const [formDivisionName, setFormDivisionName] = useState('Subbagian Tata Usaha');
-  const [formEmail, setFormEmail] = useState('');
-  const [formPhone, setFormPhone] = useState('');
-  const [formStatus, setFormStatus] = useState<EmployeeStatus>('AKTIF');
-  const [formNote, setFormNote] = useState('✓');
-  const [formAvatar, setFormAvatar] = useState('');
-  const [formBirthDate, setFormBirthDate] = useState('');
-  const [formSalaryDate, setFormSalaryDate] = useState('');
+  // Add / edit dialog
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<Employee | null>(null);
+  const [form, setForm] = useState<EmployeeForm>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const uid = useId();
+  const id = (field: string) => `${uid}-${field}`;
 
   const canManage = canManageEmployees(currentUser.role);
   const superAdmin = isSuperAdmin(currentUser.role);
 
-  const divisionFilters = [
-    { id: 'ALL', name: 'Semua Unit' },
-    { id: 'Pimpinan Balai', name: 'Pimpinan' },
-    { id: 'Tata Usaha', name: 'Tata Usaha' },
-    { id: 'Lab Kimia', name: 'Lab Kimia' },
-    { id: 'Lab Mikrobiologi', name: 'Lab Mikrobiologi' },
-    { id: 'Lab Patologi', name: 'Lab Patologi' },
-    { id: 'Fungsional', name: 'Jabatan Fungsional' },
-  ];
+  // The global navbar search drives this field; keep them in sync.
+  useEffect(() => setSearchQuery(searchFilter), [searchFilter]);
 
-  const effectiveSearch = (searchQuery || searchFilter).trim().toLowerCase();
-
-  const filtered = employees.filter((emp) => {
-    const matchesDiv = selectedDivision === 'ALL' || emp.divisionName.includes(selectedDivision);
-    const matchesSearch =
-      !effectiveSearch ||
-      emp.name.toLowerCase().includes(effectiveSearch) ||
-      emp.nipNik.toLowerCase().includes(effectiveSearch) ||
-      emp.username.toLowerCase().includes(effectiveSearch) ||
-      emp.jobTitle.toLowerCase().includes(effectiveSearch) ||
-      (emp.verificationNote || '').toLowerCase().includes(effectiveSearch) ||
-      emp.divisionName.toLowerCase().includes(effectiveSearch);
-    return matchesDiv && matchesSearch;
-  });
-
-  const handleOpenAddModal = () => {
-    setEditingEmp(null);
-    setFormName('');
-    setFormUsername('');
-    setFormNip('');
-    setFormCategory('ASN');
-    setFormRole('USER');
-    setFormJobTitle('');
-    setFormDivisionName('Subbagian Tata Usaha');
-    setFormEmail('');
-    setFormPhone('-');
-    setFormStatus('AKTIF');
-    setFormNote('✓');
-    setFormAvatar('');
-    setFormBirthDate('');
-    setFormSalaryDate('');
-    setFormError(null);
-    setShowModal(true);
+  const closeDialog = () => {
+    if (!saving) setDialogOpen(false);
   };
 
-  const handleOpenEditModal = (emp: Employee) => {
-    setEditingEmp(emp);
-    setFormName(emp.name);
-    setFormUsername(emp.username);
-    setFormNip(emp.nipNik === '-' ? '' : emp.nipNik);
-    setFormCategory(emp.category);
-    setFormRole(emp.role);
-    setFormJobTitle(emp.jobTitle);
-    setFormDivisionName(emp.divisionName);
-    setFormEmail(emp.email);
-    setFormPhone(emp.phone);
-    setFormStatus(emp.status);
-    setFormNote(emp.verificationNote || '');
-    setFormAvatar(emp.avatarUrl || '');
-    setFormBirthDate(emp.birthDate || '');
-    setFormSalaryDate(emp.nextSalaryReviewDate || '');
+  // Dialog behaviour: Escape closes, page behind does not scroll, focus lands on the first field.
+  useEffect(() => {
+    if (!dialogOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeDialog();
+    document.addEventListener('keydown', onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    nameRef.current?.focus();
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dialogOpen, saving]);
+
+  const setField = <K extends keyof EmployeeForm>(key: K, value: EmployeeForm[K]) =>
+    setForm((prev) => ({ ...prev, [key]: value }));
+
+  const openAdd = () => {
+    setEditing(null);
+    setForm(EMPTY_FORM);
     setFormError(null);
-    setShowModal(true);
+    setDialogOpen(true);
   };
 
-  const handleCategoryChange = (nextCategory: EmployeeCategory) => {
-    setFormCategory(nextCategory);
-    if (nextCategory === 'MAGANG') {
-      setFormRole('USER');
-      if (!editingEmp && !formJobTitle.trim()) {
-        setFormJobTitle('Peserta Magang');
+  const openEdit = (emp: Employee) => {
+    setEditing(emp);
+    setForm({
+      name: emp.name,
+      username: emp.username,
+      nipNik: emp.nipNik === '-' ? '' : emp.nipNik,
+      category: emp.category,
+      role: emp.role,
+      jobTitle: emp.jobTitle === '-' ? '' : emp.jobTitle,
+      divisionName: emp.divisionName,
+      email: emp.email,
+      status: emp.status,
+      avatarUrl: emp.avatarUrl || '',
+      birthDate: emp.birthDate || '',
+      nextSalaryReviewDate: emp.nextSalaryReviewDate || '',
+    });
+    setFormError(null);
+    setDialogOpen(true);
+  };
+
+  const handleCategoryChange = (category: EmployeeCategory) => {
+    setForm((prev) => ({
+      ...prev,
+      category,
+      role: category === 'MAGANG' ? 'USER' : prev.role,
+      jobTitle: category === 'MAGANG' && !editing && !prev.jobTitle.trim() ? 'Peserta Magang' : prev.jobTitle,
+    }));
+  };
+
+  const handlePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFormError(null);
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+      setFormError('Foto harus berformat JPG, PNG, atau WebP.');
+    } else if (file.size > MAX_PHOTO_BYTES) {
+      setFormError('Ukuran foto maksimal 5 MB.');
+    } else {
+      setPhotoBusy(true);
+      try {
+        setField('avatarUrl', await toSquareJpeg(file));
+      } catch (err: any) {
+        setFormError(err?.message || 'Foto tidak dapat diproses.');
+      } finally {
+        setPhotoBusy(false);
       }
     }
+    e.target.value = '';
   };
 
-  const handleSaveEmployee = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || photoBusy) return;
     setFormError(null);
-    if (!formName.trim() || !formUsername.trim()) {
-      setFormError('Nama lengkap dan Username wajib diisi.');
+
+    const name = form.name.trim();
+    const username = form.username.trim();
+    if (!name || !username) {
+      setFormError('Nama lengkap dan username wajib diisi.');
+      return;
+    }
+    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email.trim())) {
+      setFormError('Format email tidak valid.');
       return;
     }
 
-    const divMatch = DIVISION_OPTIONS.find((d) => d.name === formDivisionName);
-    const divisionId = divMatch ? divMatch.id : 'div-tu';
+    const division = DIVISION_OPTIONS.find((d) => d.name === form.divisionName) ?? DIVISION_OPTIONS[1];
+    const payload: Partial<Employee> = {
+      name,
+      username,
+      nipNik: form.nipNik.trim() || '-',
+      category: form.category,
+      role: form.category === 'MAGANG' ? 'USER' : superAdmin ? form.role : editing?.role ?? 'USER',
+      jobTitle: form.jobTitle.trim() || '-',
+      divisionId: division.id,
+      divisionName: division.name,
+      email: form.email.trim() || `${username}@kkp.go.id`,
+      status: form.status,
+      avatarUrl: form.avatarUrl,
+      birthDate: form.birthDate,
+      nextSalaryReviewDate: form.nextSalaryReviewDate,
+    };
 
     setSaving(true);
     try {
-      const payload = {
-        name: formName.trim(),
-        username: formUsername.trim().toLowerCase().replace(/\s+/g, '.'),
-        nipNik: formNip.trim() || '-',
-        category: formCategory,
-        role: formCategory === 'MAGANG' ? 'USER' : superAdmin ? formRole : editingEmp ? editingEmp.role : 'USER',
-        jobTitle: formJobTitle.trim() || '-',
-        divisionId,
-        divisionName: formDivisionName,
-        email: formEmail.trim() || `${formUsername.trim().toLowerCase()}@kkp.go.id`,
-        phone: formPhone.trim() || '-',
-        status: formStatus,
-        verificationNote: formNote.trim(),
-        avatarUrl: formAvatar,
-        birthDate: formBirthDate,
-        nextSalaryReviewDate: formSalaryDate,
-      };
-
-      if (editingEmp) {
-        await api.updateEmployee(editingEmp.id, payload);
-      } else {
-        await api.createEmployee(payload);
-      }
+      if (editing) await api.updateEmployee(editing.id, payload);
+      else await api.createEmployee(payload);
       await onRefreshData();
-      setShowModal(false);
+      setDialogOpen(false);
+      setNotice({ type: 'success', text: editing ? 'Data pegawai diperbarui.' : 'Pegawai ditambahkan.' });
     } catch (err: any) {
-      setFormError(err?.message || 'Gagal menyimpan data pegawai.');
+      setFormError(err?.message || 'Data pegawai gagal disimpan.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (emp: Employee) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus data pegawai "${emp.name}" (@${emp.username})?`)) {
-      return;
-    }
+    if (!confirm(`Hapus data pegawai "${emp.name}"?`)) return;
     try {
       await api.deleteEmployee(emp.id);
       await onRefreshData();
+      setNotice({ type: 'success', text: `${emp.name} dihapus.` });
     } catch (err: any) {
-      alert(err?.message || 'Gagal menghapus pegawai.');
+      setNotice({ type: 'error', text: err?.message || 'Pegawai gagal dihapus.' });
     }
   };
 
   const handleResetPassword = async (emp: Employee) => {
-    if (!confirm(`Reset password "${emp.name}" kembali ke password default (buspm2026)?`)) {
-      return;
-    }
+    if (!confirm(`Reset password "${emp.name}"?`)) return;
     try {
       await api.resetEmployeePassword(emp.id);
-      alert(`Password ${emp.name} berhasil direset ke: buspm2026`);
+      setNotice({ type: 'success', text: `Password ${emp.name} direset.` });
     } catch (err: any) {
-      alert(err?.message || 'Gagal mereset password.');
+      setNotice({ type: 'error', text: err?.message || 'Password gagal direset.' });
     }
   };
 
-  const handleSendQuestion = (e: React.FormEvent) => {
+  const handleSendCorrection = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!questionText.trim()) return;
-    setQuestionSubmitted(true);
-    setQuestionText('');
-    setTimeout(() => setQuestionSubmitted(false), 4000);
+    const details = correction.trim();
+    if (!details || sendingCorrection) return;
+    setSendingCorrection(true);
+    try {
+      await api.addComplaint({ title: 'Koreksi data pegawai', category: 'Lainnya', details });
+      setCorrection('');
+      await onRefreshData();
+      setNotice({ type: 'success', text: 'Koreksi terkirim.' });
+    } catch (err: any) {
+      setNotice({ type: 'error', text: err?.message || 'Koreksi gagal dikirim.' });
+    } finally {
+      setSendingCorrection(false);
+    }
   };
+
+  const query = searchQuery.trim().toLowerCase();
+  const filtered = employees.filter((emp) => {
+    const inDivision = selectedDivision === 'ALL' || emp.divisionName.includes(selectedDivision);
+    const inSearch =
+      !query ||
+      [emp.name, emp.nipNik, emp.username, emp.jobTitle, emp.divisionName].some((v) => (v || '').toLowerCase().includes(query));
+    return inDivision && inSearch;
+  });
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Direktori Pegawai ({employees.length})
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            ASN, PPPK, Non-ASN, dan Magang BUSPPMHKP Jakarta
-          </p>
-        </div>
-
+      <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800 sm:flex-row sm:items-center">
+        <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Direktori Pegawai ({employees.length})</h1>
         {canManage && (
-          <button
-            onClick={handleOpenAddModal}
-            className="min-h-[40px] px-3.5 py-2 bg-bpp-amber hover:bg-bpp-amber-hover text-white text-xs sm:text-sm font-bold rounded-md shadow-sm transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Tambah Pegawai</span>
+          <button type="button" onClick={openAdd} className="btn-accent self-start sm:self-auto">
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Tambah Pegawai
           </button>
         )}
       </div>
 
-      {/* Search & Filter */}
-      <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      {notice && (
+        <div role={notice.type === 'error' ? 'alert' : 'status'} className={`${notice.type === 'error' ? 'alert-error' : 'alert-success'} flex items-start justify-between gap-3`}>
+          <span>{notice.text}</span>
+          <button type="button" onClick={() => setNotice(null)} aria-label="Tutup pesan" className="shrink-0">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+        <div className="relative max-w-md flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <input
-            type="text"
+            type="search"
+            name="employeeSearch"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari nama, NIP, username, atau unit..."
-            className="w-full min-h-[38px] pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
+            placeholder="Cari nama, NIP, atau unit"
+            aria-label="Cari pegawai"
+            className="field-input pl-9"
           />
         </div>
-
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {divisionFilters.map((div) => (
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter unit">
+          {DIVISION_FILTERS.map((d) => (
             <button
-              key={div.id}
-              onClick={() => setSelectedDivision(div.id)}
-              className={`min-h-[36px] px-3 py-1 rounded-md text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                selectedDivision === div.id
-                  ? 'bg-bpp-marine text-white shadow-sm'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+              key={d.id}
+              type="button"
+              onClick={() => setSelectedDivision(d.id)}
+              aria-pressed={selectedDivision === d.id}
+              className={`min-h-[40px] whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors ${
+                selectedDivision === d.id
+                  ? 'bg-bpp-marine text-white'
+                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
               }`}
             >
-              {div.name}
+              {d.name}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Compact Seamless Table Rows with Simple SVG */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm overflow-hidden">
+      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs sm:text-sm">
+          <table className="w-full border-collapse text-left text-sm">
+            <caption className="sr-only">Daftar pegawai</caption>
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
-                <th className="py-2.5 px-3.5 w-10 text-center">#</th>
-                <th className="py-2.5 px-3.5">Pegawai</th>
-                <th className="py-2.5 px-3.5">Jabatan &amp; Unit</th>
-                <th className="py-2.5 px-3.5">Kategori</th>
-                <th className="py-2.5 px-3.5 text-center">Status</th>
-                {canManage && <th className="py-2.5 px-3.5 text-right">Aksi</th>}
+              <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-400">
+                <th scope="col" className="px-3.5 py-2.5">Pegawai</th>
+                <th scope="col" className="hidden px-3.5 py-2.5 md:table-cell">Jabatan &amp; Unit</th>
+                <th scope="col" className="hidden px-3.5 py-2.5 lg:table-cell">Kategori</th>
+                <th scope="col" className="px-3.5 py-2.5">Status</th>
+                {canManage && <th scope="col" className="px-3.5 py-2.5 text-right">Aksi</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filtered.map((emp, idx) => {
-                const canEditThis = canManage && (superAdmin || emp.role !== 'SUPER_ADMIN');
+              {filtered.map((emp) => {
+                const canEdit = canManage && (superAdmin || emp.role !== 'SUPER_ADMIN');
                 return (
-                  <tr
-                    key={emp.id}
-                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
-                  >
-                    <td className="py-2.5 px-3.5 text-center text-xs font-mono text-slate-400">
-                      {emp.noUrut || idx + 1}
-                    </td>
-
-                    <td className="py-2.5 px-3.5">
+                  <tr key={emp.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                    <td className="px-3.5 py-2.5">
                       <div className="flex items-center gap-2.5">
-                        {emp.avatarUrl ? (
-                          <img
-                            src={emp.avatarUrl}
-                            alt={emp.name}
-                            className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
-                          />
-                        ) : (
-                          <svg
-                            viewBox="0 0 32 32"
-                            aria-hidden="true"
-                            className="w-8 h-8 shrink-0 text-bpp-marine dark:text-blue-400"
-                          >
-                            <circle
-                              cx="16"
-                              cy="16"
-                              r="15"
-                              fill="currentColor"
-                              fillOpacity="0.1"
-                              stroke="currentColor"
-                              strokeOpacity="0.2"
-                            />
-                            <circle cx="16" cy="12" r="4.5" fill="currentColor" fillOpacity="0.75" />
-                            <path
-                              d="M8.5 24.5c1.5-3.5 4.2-5 7.5-5s6 1.5 7.5 5"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeOpacity="0.75"
-                            />
-                          </svg>
-                        )}
+                        <Avatar src={emp.avatarUrl} size="sm" />
                         <div className="min-w-0">
-                          <div className="font-semibold text-slate-900 dark:text-white truncate max-w-[230px]">
-                            {emp.name}
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
+                          <div className="truncate font-semibold text-slate-900 dark:text-white">{emp.name}</div>
+                          <div className="truncate text-xs text-slate-500 dark:text-slate-400 md:hidden">{emp.jobTitle !== '-' ? emp.jobTitle : emp.divisionName}</div>
+                          <div className="hidden truncate font-mono text-xs text-slate-500 dark:text-slate-400 md:block">
                             @{emp.username}
                             {emp.nipNik && emp.nipNik !== '-' ? ` · ${emp.nipNik}` : ''}
                           </div>
                         </div>
                       </div>
                     </td>
-
-                    <td className="py-2.5 px-3.5">
-                      <div className="font-medium text-slate-800 dark:text-slate-200 text-xs sm:text-[13px]">
-                        {emp.jobTitle || '-'}
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {emp.divisionName}
-                      </div>
+                    <td className="hidden px-3.5 py-2.5 md:table-cell">
+                      <div className="font-medium text-slate-800 dark:text-slate-200">{emp.jobTitle !== '-' ? emp.jobTitle : '—'}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{emp.divisionName}</div>
                     </td>
-
-                    <td className="py-2.5 px-3.5">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold border ${
-                            emp.category === 'MAGANG'
-                              ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
-                              : emp.category === 'ASN'
-                                ? 'bg-blue-50 dark:bg-blue-950/50 text-bpp-marine dark:text-blue-300 border-blue-200 dark:border-blue-800'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
+                    <td className="hidden px-3.5 py-2.5 lg:table-cell">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-block rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                           {getCategoryLabel(emp.category)}
                         </span>
                         {emp.role !== 'USER' && (
-                          <span
-                            title={emp.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin Operasional'}
-                            className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-bpp-marine dark:text-blue-300"
-                          >
-                            <ShieldCheck className="w-3.5 h-3.5" />
-                            <span>{emp.role === 'SUPER_ADMIN' ? 'IT' : 'Admin'}</span>
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-bpp-marine dark:text-blue-300">
+                            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                            {emp.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin'}
                           </span>
                         )}
                       </div>
                     </td>
-
-                    <td className="py-2.5 px-3.5 text-center">
-                      <span
-                        className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold border ${
-                          emp.status === 'AKTIF'
-                            ? 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700'
-                            : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
-                        }`}
-                      >
-                        {emp.status === 'AKTIF'
-                          ? 'Aktif'
-                          : emp.status === 'DINAS_LUAR'
-                            ? 'Dinas'
-                            : emp.status === 'CUTI'
-                              ? 'Cuti'
-                              : 'Izin'}
-                      </span>
+                    <td className="px-3.5 py-2.5">
+                      <StatusBadge status={emp.status} />
                     </td>
-
                     {canManage && (
-                      <td className="py-2.5 px-3.5 text-right">
-                        {canEditThis ? (
-                          <div className="inline-flex items-center justify-end gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleResetPassword(emp)}
-                              title="Reset password ke buspm2026"
-                              aria-label={`Reset password ${emp.name}`}
-                              className="p-1.5 rounded text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/50 cursor-pointer"
-                            >
-                              <KeyRound className="w-4 h-4" />
+                      <td className="px-3.5 py-2.5 text-right">
+                        {canEdit && (
+                          <div className="inline-flex items-center">
+                            <button type="button" onClick={() => handleResetPassword(emp)} aria-label={`Reset password ${emp.name}`} title="Reset password" className="btn-icon">
+                              <KeyRound className="h-4 w-4" aria-hidden="true" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditModal(emp)}
-                              title="Ubah data"
-                              aria-label={`Ubah ${emp.name}`}
-                              className="p-1.5 rounded text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
-                            >
-                              <Edit2 className="w-4 h-4" />
+                            <button type="button" onClick={() => openEdit(emp)} aria-label={`Ubah ${emp.name}`} title="Ubah" className="btn-icon">
+                              <Pencil className="h-4 w-4" aria-hidden="true" />
                             </button>
                             {emp.id !== currentUser.id && (
-                              <button
-                                type="button"
-                                onClick={() => handleDelete(emp)}
-                                title="Hapus"
-                                aria-label={`Hapus ${emp.name}`}
-                                className="p-1.5 rounded text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
+                              <button type="button" onClick={() => handleDelete(emp)} aria-label={`Hapus ${emp.name}`} title="Hapus" className="btn-icon text-rose-600 dark:text-rose-400">
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
                               </button>
                             )}
                           </div>
-                        ) : (
-                          <span className="text-[11px] text-slate-400">-</span>
                         )}
                       </td>
                     )}
                   </tr>
                 );
               })}
-
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={canManage ? 6 : 5} className="py-8 text-center text-xs text-slate-500">
-                    Tidak ada pegawai yang sesuai filter pencarian.
+                  <td colSpan={canManage ? 5 : 4} className="px-3.5 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                    {employees.length === 0 ? 'Belum ada data pegawai.' : 'Pegawai tidak ditemukan.'}
                   </td>
                 </tr>
               )}
@@ -458,237 +468,146 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({
         </div>
       </div>
 
-      {/* Helpdesk / Question Box */}
-      <div className="p-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
-        <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white mb-2">
-          <HelpCircle className="w-4 h-4 text-bpp-amber" />
-          <span>Koreksi Data Pegawai</span>
-        </div>
-        {questionSubmitted && (
-          <div className="mb-2.5 p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-md text-xs font-semibold flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4" />
-            <span>Pesan diteruskan ke Subbagian Tata Usaha.</span>
-          </div>
-        )}
-        <form onSubmit={handleSendQuestion} className="flex flex-col sm:flex-row gap-2">
+      <form onSubmit={handleSendCorrection} className="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900">
+        <label htmlFor={id('correction')} className="field-label">Koreksi data pegawai</label>
+        <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
           <input
+            id={id('correction')}
+            name="correction"
             type="text"
-            value={questionText}
-            onChange={(e) => setQuestionText(e.target.value)}
-            placeholder="Laporkan koreksi nama, NIP, atau jabatan..."
-            className="flex-1 min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
+            value={correction}
+            onChange={(e) => setCorrection(e.target.value)}
+            maxLength={500}
+            placeholder="Nama, NIP, atau jabatan yang perlu dikoreksi…"
+            className="field-input flex-1"
           />
-          <button
-            type="submit"
-            className="min-h-[38px] px-4 py-1.5 bg-bpp-marine hover:bg-bpp-marine-dark text-white text-xs sm:text-sm font-bold rounded-md flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Send className="w-3.5 h-3.5" />
-            <span>Kirim</span>
+          <button type="submit" disabled={sendingCorrection || !correction.trim()} className="btn-primary">
+            <Send className="h-4 w-4" aria-hidden="true" />
+            {sendingCorrection ? 'Mengirim…' : 'Kirim'}
           </button>
-        </form>
-      </div>
+        </div>
+      </form>
 
-      {/* Add / Edit Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                {editingEmp ? 'Ubah Data Pegawai' : 'Tambah Pegawai Baru'}
+      {dialogOpen && (
+        <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && closeDialog()}>
+          <form className="modal-panel" role="dialog" aria-modal="true" aria-labelledby={id('title')} onSubmit={handleSave} noValidate>
+            <div className="modal-header">
+              <h2 id={id('title')} className="text-lg font-bold text-slate-900 dark:text-white">
+                {editing ? 'Ubah Data Pegawai' : 'Tambah Pegawai'}
               </h2>
-              <button
-                type="button"
-                onClick={() => setShowModal(false)}
-                className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
+              <button type="button" onClick={closeDialog} aria-label="Tutup" className="btn-icon">
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
-            {formError && (
-              <div className="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-800 text-sm rounded-md">
-                {formError}
-              </div>
-            )}
-
-            <form onSubmit={handleSaveEmployee} className="space-y-4">
-              <div>
-                <label className="block text-sm font-bold mb-1">Nama Lengkap & Gelar *</label>
-                <input
-                  type="text"
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  required
-                  className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
-                />
+            <div className="modal-body">
+              <div className="field">
+                <label htmlFor={id('name')} className="field-label field-label--required">Nama lengkap &amp; gelar</label>
+                <input ref={nameRef} id={id('name')} name="name" value={form.name} onChange={(e) => setField('name', e.target.value)} autoComplete="off" required className="field-input" />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <label className="text-sm font-bold">Foto Pegawai
-                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (!file) return;
-                    if (file.size > 2 * 1024 * 1024) { setFormError('Foto maksimal 2 MB.'); return; }
-                    const reader = new FileReader();
-                    reader.onload = () => setFormAvatar(String(reader.result || ''));
-                    reader.readAsDataURL(file);
-                  }} className="mt-1 block w-full text-xs font-normal" />
-                </label>
-                <label className="text-sm font-bold">Tanggal lahir
-                  <input type="date" value={formBirthDate} onChange={(e) => setFormBirthDate(e.target.value)} className="mt-1 min-h-10 w-full rounded border border-slate-300 bg-white px-2 text-sm dark:bg-slate-800" />
-                </label>
-                <label className="text-sm font-bold">Tanggal KGB berikutnya
-                  <input type="date" value={formSalaryDate} onChange={(e) => setFormSalaryDate(e.target.value)} className="mt-1 min-h-10 w-full rounded border border-slate-300 bg-white px-2 text-sm dark:bg-slate-800" />
-                </label>
+              <div className="flex items-center gap-4">
+                <Avatar src={form.avatarUrl} size="lg" />
+                <div className="field min-w-0 flex-1">
+                  <label htmlFor={id('photo')} className="field-label">Foto</label>
+                  <input ref={fileRef} id={id('photo')} name="photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhoto} disabled={photoBusy} className="field-file" />
+                  {form.avatarUrl && (
+                    <button type="button" onClick={() => setField('avatarUrl', '')} className="self-start text-xs font-semibold text-rose-600 hover:underline dark:text-rose-400">
+                      Hapus foto
+                    </button>
+                  )}
+                </div>
               </div>
-              {formAvatar && <img src={formAvatar} alt="Pratinjau foto pegawai" className="h-16 w-16 rounded-full object-cover" />}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-bold mb-1">Username Akun *</label>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="field">
+                  <label htmlFor={id('birth')} className="field-label">Tanggal lahir</label>
+                  <input id={id('birth')} name="birthDate" type="date" value={form.birthDate} onChange={(e) => setField('birthDate', e.target.value)} max={new Date().toISOString().slice(0, 10)} className="field-input" />
+                </div>
+                <div className="field">
+                  <label htmlFor={id('kgb')} className="field-label">KGB berikutnya</label>
+                  <input id={id('kgb')} name="nextSalaryReviewDate" type="date" value={form.nextSalaryReviewDate} onChange={(e) => setField('nextSalaryReviewDate', e.target.value)} className="field-input" />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="field">
+                  <label htmlFor={id('username')} className="field-label field-label--required">Username</label>
                   <input
-                    type="text"
-                    value={formUsername}
-                    onChange={(e) => setFormUsername(e.target.value)}
-                    placeholder="misal: budi.santoso"
+                    id={id('username')}
+                    name="username"
+                    value={form.username}
+                    onChange={(e) => setField('username', e.target.value.toLowerCase().replace(/\s+/g, '.'))}
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     required
-                    className="w-full min-h-[42px] px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
+                    className="field-input font-mono"
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-bold mb-1">NIP (opsional)</label>
-                  <input
-                    type="text"
-                    value={formNip}
-                    onChange={(e) => setFormNip(e.target.value)}
-                    placeholder="Kosongkan jika belum ada"
-                    className="w-full min-h-[42px] px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
-                  />
+                <div className="field">
+                  <label htmlFor={id('nip')} className="field-label">NIP</label>
+                  <input id={id('nip')} name="nipNik" value={form.nipNik} onChange={(e) => setField('nipNik', e.target.value)} inputMode="numeric" autoComplete="off" className="field-input font-mono" />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-bold mb-1">Kategori</label>
-                  <select
-                    value={formCategory}
-                    onChange={(e) => handleCategoryChange(e.target.value as EmployeeCategory)}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
-                  >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="field">
+                  <label htmlFor={id('category')} className="field-label">Kategori</label>
+                  <select id={id('category')} name="category" value={form.category} onChange={(e) => handleCategoryChange(e.target.value as EmployeeCategory)} className="field-input">
                     <option value="ASN">ASN / PPPK</option>
                     <option value="NON_ASN">Non-ASN / PPNPN</option>
-                    <option value="MAGANG">Magang / PKL (User Biasa)</option>
+                    <option value="MAGANG">Magang / PKL</option>
                   </select>
                 </div>
-
-                {superAdmin && (
-                  <div>
-                    <label className="block text-sm font-bold mb-1">Hak Akses (Role)</label>
-                    <select
-                      value={formCategory === 'MAGANG' ? 'USER' : formRole}
-                      onChange={(e) => setFormRole(e.target.value as UserRole)}
-                      disabled={formCategory === 'MAGANG'}
-                      className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md disabled:opacity-60 disabled:cursor-not-allowed"
-                    >
-                      <option value="USER">User (Pegawai)</option>
+                {superAdmin && form.category !== 'MAGANG' && (
+                  <div className="field">
+                    <label htmlFor={id('role')} className="field-label">Hak akses</label>
+                    <select id={id('role')} name="role" value={form.role} onChange={(e) => setField('role', e.target.value as UserRole)} className="field-input">
+                      <option value="USER">Pegawai</option>
                       <option value="ADMIN_OPERASIONAL">Admin Operasional</option>
-                      <option value="SUPER_ADMIN">Super Admin (IT)</option>
+                      <option value="SUPER_ADMIN">Super Admin</option>
                     </select>
-                    {formCategory === 'MAGANG' && (
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                        Akun Magang otomatis menggunakan role User Biasa.
-                      </p>
-                    )}
                   </div>
                 )}
               </div>
 
-              <div>
-                <label className="block text-sm font-bold mb-1">Jabatan</label>
-                <input
-                  type="text"
-                  value={formJobTitle}
-                  onChange={(e) => setFormJobTitle(e.target.value)}
-                  placeholder="misal: Analis Lab / Peserta Magang"
-                  className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
-                />
+              <div className="field">
+                <label htmlFor={id('job')} className="field-label">Jabatan</label>
+                <input id={id('job')} name="jobTitle" value={form.jobTitle} onChange={(e) => setField('jobTitle', e.target.value)} autoComplete="off" className="field-input" />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-bold mb-1">Unit / Divisi</label>
-                  <select
-                    value={formDivisionName}
-                    onChange={(e) => setFormDivisionName(e.target.value)}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
-                  >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="field">
+                  <label htmlFor={id('division')} className="field-label">Unit</label>
+                  <select id={id('division')} name="divisionName" value={form.divisionName} onChange={(e) => setField('divisionName', e.target.value)} className="field-input">
                     {DIVISION_OPTIONS.map((d) => (
-                      <option key={d.name} value={d.name}>
-                        {d.name}
-                      </option>
+                      <option key={d.name} value={d.name}>{d.name}</option>
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className="block text-sm font-bold mb-1">Status</label>
-                  <select
-                    value={formStatus}
-                    onChange={(e) => setFormStatus(e.target.value as EmployeeStatus)}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
-                  >
-                    <option value="AKTIF">AKTIF</option>
-                    <option value="CUTI">CUTI</option>
-                    <option value="DINAS_LUAR">DINAS LUAR</option>
-                    <option value="IZIN">IZIN</option>
+                <div className="field">
+                  <label htmlFor={id('status')} className="field-label">Status</label>
+                  <select id={id('status')} name="status" value={form.status} onChange={(e) => setField('status', e.target.value as EmployeeStatus)} className="field-input">
+                    {(Object.keys(STATUS_LABEL) as EmployeeStatus[]).map((s) => (
+                      <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+                    ))}
                   </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-bold mb-1">Email</label>
-                  <input
-                    type="email"
-                    value={formEmail}
-                    onChange={(e) => setFormEmail(e.target.value)}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-bold mb-1">Catatan (Misal: ✓ / PPPK)</label>
-                  <input
-                    type="text"
-                    value={formNote}
-                    onChange={(e) => setFormNote(e.target.value)}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
-                  />
-                </div>
+              <div className="field">
+                <label htmlFor={id('email')} className="field-label">Email</label>
+                <input id={id('email')} name="email" type="email" value={form.email} onChange={(e) => setField('email', e.target.value)} autoComplete="off" spellCheck={false} className="field-input" />
               </div>
+            </div>
 
-              {!editingEmp && (
-                <p className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 p-2.5 rounded">
-                  Akun baru otomatis menggunakan password default: <strong>buspm2026</strong>
-                </p>
-              )}
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="min-h-[44px] px-4 py-2 text-sm font-semibold bg-slate-100 dark:bg-slate-800 rounded-md cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="min-h-[44px] px-5 py-2 text-sm font-bold bg-bpp-marine hover:bg-bpp-marine-dark text-white rounded-md cursor-pointer"
-                >
-                  {saving ? 'Menyimpan...' : 'Simpan Data'}
-                </button>
-              </div>
-            </form>
-          </div>
+            <div className="modal-footer">
+              {formError && <p role="alert" className="alert-error sm:mr-auto sm:self-center">{formError}</p>}
+              <button type="button" onClick={closeDialog} disabled={saving} className="btn-secondary">Batal</button>
+              <button type="submit" disabled={saving || photoBusy} className="btn-primary">{saving ? 'Menyimpan…' : 'Simpan'}</button>
+            </div>
+          </form>
         </div>
       )}
     </div>

@@ -298,7 +298,9 @@ export const api = {
       email: data.email || `${uname}@kkp.go.id`,
       phone: data.phone || '-',
       status: data.status || 'AKTIF',
-      avatarUrl: '',
+      avatarUrl: data.avatarUrl || '',
+      birthDate: data.birthDate || '',
+      nextSalaryReviewDate: data.nextSalaryReviewDate || '',
       verificationNote: data.verificationNote || '✓',
       mustChangePassword: true,
     };

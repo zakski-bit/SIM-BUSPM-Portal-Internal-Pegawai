@@ -148,7 +148,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             <form onSubmit={handleSavePassword} className="space-y-4">
               {currentUser.mustChangePassword && (
                 <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-md text-xs sm:text-sm text-amber-900 dark:text-amber-200">
-                  Anda masih menggunakan password awal (<strong>buspm2026</strong>). Demi keamanan, silakan buat password pribadi Anda.
+                  Anda masih memakai password awal. Buat password pribadi Anda.
                 </div>
               )}
 

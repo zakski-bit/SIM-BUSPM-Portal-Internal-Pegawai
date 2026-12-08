@@ -45,6 +45,7 @@ export const App: React.FC = () => {
   const [showAuditModal, setShowAuditModal] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [showDatabaseModal, setShowDatabaseModal] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [divisions, setDivisions] = useState<Division[]>([]);
@@ -129,6 +130,7 @@ export const App: React.FC = () => {
     }
     setCurrentUser(null);
     setActiveTab('dashboard');
+    setActionError('');
   };
 
   const handleAddSchedule = async (item: ScheduleItem) => {
@@ -143,8 +145,9 @@ export const App: React.FC = () => {
         organizer: item.organizer,
       });
       await loadBootstrapData();
+      setActionError('');
     } catch (err: any) {
-      alert(err?.message || 'Gagal menambah jadwal.');
+      setActionError(err?.message || 'Gagal menambah jadwal.');
     }
   };
 
@@ -152,8 +155,9 @@ export const App: React.FC = () => {
     try {
       await api.deleteSchedule(id);
       await loadBootstrapData();
+      setActionError('');
     } catch (err: any) {
-      alert(err?.message || 'Gagal menghapus jadwal.');
+      setActionError(err?.message || 'Gagal menghapus jadwal.');
     }
   };
 
@@ -165,8 +169,9 @@ export const App: React.FC = () => {
         priority: item.priority,
       });
       await loadBootstrapData();
+      setActionError('');
     } catch (err: any) {
-      alert(err?.message || 'Gagal menerbitkan pengumuman.');
+      setActionError(err?.message || 'Gagal menerbitkan pengumuman.');
     }
   };
 
@@ -174,8 +179,9 @@ export const App: React.FC = () => {
     try {
       await api.deleteAnnouncement(id);
       await loadBootstrapData();
+      setActionError('');
     } catch (err: any) {
-      alert(err?.message || 'Gagal menghapus pengumuman.');
+      setActionError(err?.message || 'Gagal menghapus pengumuman.');
     }
   };
 
@@ -234,7 +240,7 @@ export const App: React.FC = () => {
             <div className="flex items-center gap-2 font-medium">
               <KeyRound className="w-4 h-4 text-bpp-amber shrink-0" />
               <span>
-                Anda masih menggunakan password awal (<strong>buspm2026</strong>). Demi keamanan, segera ganti password akun Anda.
+                Anda masih memakai password awal. Segera ganti password Anda.
               </span>
             </div>
             <button
@@ -259,6 +265,14 @@ export const App: React.FC = () => {
         </div>
 
         <main className="flex-1 bg-white dark:bg-[#0B1120] p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 overflow-y-auto transition-colors">
+          {actionError && (
+            <div role="alert" className="alert-error mb-4 flex items-start justify-between gap-3">
+              <span>{actionError}</span>
+              <button type="button" onClick={() => setActionError('')} className="font-semibold underline underline-offset-2">
+                Tutup
+              </button>
+            </div>
+          )}
           {activeTab === 'dashboard' && (
             <DashboardView
               currentUser={currentUser}

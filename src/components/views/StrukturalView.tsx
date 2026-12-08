@@ -559,7 +559,7 @@ export const StrukturalView: React.FC = () => {
           </div>
 
           <div className="mt-8 text-center text-xs text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-4">
-            💡 <em>Petunjuk: Seluruh foto dipotong dan disesuaikan langsung dari bagan struktur resmi tahun 2026. Klik salah satu kartu pejabat untuk melihat uraian tupoksi dan SK.</em>
+            <em>Petunjuk: Seluruh foto dipotong dan disesuaikan langsung dari bagan struktur resmi tahun 2026. Klik salah satu kartu pejabat untuk melihat uraian tupoksi dan SK.</em>
           </div>
 
         </div>
