@@ -82,7 +82,7 @@ export interface NoteItem {
   id: string;
   title: string;
   content: string;
-  category: 'NOTULENSI' | 'TEKNIS_LAB' | 'MEMO';
+  category: string;
   author: string;
   authorId?: string;
   updatedAt: string;

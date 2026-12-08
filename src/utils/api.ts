@@ -32,6 +32,7 @@ export interface BootstrapPayload {
   schedules: ScheduleItem[];
   projects: ProjectItem[];
   notes: NoteItem[];
+  noteCategories: DocumentCategory[];
   documents: DocumentItem[];
   documentCategories: DocumentCategory[];
   announcements: AnnouncementItem[];
@@ -63,12 +64,19 @@ const DEFAULT_DOCUMENT_CATEGORIES: DocumentCategory[] = [
   { id: 'REGULASI_PNBP', name: 'Regulasi PNBP' },
 ];
 
+const DEFAULT_NOTE_CATEGORIES: DocumentCategory[] = [
+  { id: 'TEKNIS_LAB', name: 'Teknis Pengujian Lab' },
+  { id: 'NOTULENSI', name: 'Notulensi Rapat' },
+  { id: 'MEMO', name: 'Memo Kedinasan' },
+];
+
 function loadState(): DemoState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const state = JSON.parse(raw) as DemoState;
       state.documentCategories ||= [...DEFAULT_DOCUMENT_CATEGORIES];
+      state.noteCategories ||= [...DEFAULT_NOTE_CATEGORIES];
       state.complaints ||= [];
       return removeRetiredDemoAccounts(state);
     }
@@ -78,6 +86,7 @@ function loadState(): DemoState {
   const initial: DemoState = {
     ...(JSON.parse(JSON.stringify(LOCAL_DEMO_SEED)) as BootstrapPayload),
     documentCategories: [...DEFAULT_DOCUMENT_CATEGORIES],
+    noteCategories: [...DEFAULT_NOTE_CATEGORIES],
     complaints: [],
     auditLogs: [
       {
@@ -263,6 +272,7 @@ export const api = {
       schedules: state.schedules,
       projects: state.projects,
       notes: state.notes,
+      noteCategories: state.noteCategories,
       documents: state.documents,
       documentCategories: state.documentCategories,
       announcements: state.announcements,
@@ -421,6 +431,14 @@ export const api = {
     return { project };
   },
 
+  deleteProject: async (id: string): Promise<{ ok: boolean }> => {
+    const state = loadState();
+    if (!state.projects.some((project) => project.id === id)) throw new Error('Proyek tidak ditemukan.');
+    state.projects = state.projects.filter((project) => project.id !== id);
+    saveState(state);
+    return { ok: true };
+  },
+
   updateProject: async (id: string, data: Partial<ProjectItem>): Promise<{ project: ProjectItem }> => {
     const state = loadState();
     const target = state.projects.find((p) => p.id === id);
@@ -438,6 +456,9 @@ export const api = {
   }): Promise<{ note: NoteItem }> => {
     const state = loadState();
     const user = getCurrentUserOrThrow(state);
+    if (!state.noteCategories.some((noteCategory) => noteCategory.id === data.category)) {
+      throw new Error('Pilih kategori catatan yang tersedia.');
+    }
     const attachments = (data.attachmentIds || [])
       .map((id) => attachmentsMap.get(id))
       .filter((a): a is AttachmentItem => Boolean(a));
@@ -445,7 +466,7 @@ export const api = {
       id: `note-${Date.now().toString(36)}`,
       title: data.title,
       content: data.content,
-      category: data.category as NoteItem['category'],
+      category: data.category,
       author: user.name,
       updatedAt: 'Baru saja',
       attachments,
@@ -459,9 +480,12 @@ export const api = {
     const state = loadState();
     const target = state.notes.find((n) => n.id === id);
     if (!target) throw new Error('Catatan tidak ditemukan.');
+    if (!state.noteCategories.some((noteCategory) => noteCategory.id === data.category)) {
+      throw new Error('Pilih kategori catatan yang tersedia.');
+    }
     target.title = data.title;
     target.content = data.content;
-    target.category = data.category as NoteItem['category'];
+    target.category = data.category;
     target.updatedAt = 'Baru saja';
     saveState(state);
     return { note: target };
@@ -470,6 +494,34 @@ export const api = {
   deleteNote: async (id: string): Promise<{ ok: boolean }> => {
     const state = loadState();
     state.notes = state.notes.filter((n) => n.id !== id);
+    saveState(state);
+    return { ok: true };
+  },
+
+  addNoteCategory: async (name: string): Promise<{ category: DocumentCategory }> => {
+    const state = loadState();
+    const cleanName = name.trim();
+    if (!cleanName) throw new Error('Nama kategori wajib diisi.');
+    if (cleanName.length > 40) throw new Error('Nama kategori maksimal 40 karakter.');
+    if (state.noteCategories.some((category) => category.name.toLocaleLowerCase('id') === cleanName.toLocaleLowerCase('id'))) {
+      throw new Error('Nama kategori sudah digunakan.');
+    }
+    const category = {
+      id: `note-cat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+      name: cleanName,
+    };
+    state.noteCategories.push(category);
+    saveState(state);
+    return { category };
+  },
+
+  deleteNoteCategory: async (id: string): Promise<{ ok: boolean }> => {
+    const state = loadState();
+    if (!state.noteCategories.some((category) => category.id === id)) throw new Error('Kategori tidak ditemukan.');
+    if (state.notes.some((note) => note.category === id)) {
+      throw new Error('Kategori masih dipakai catatan. Pindahkan catatannya terlebih dahulu.');
+    }
+    state.noteCategories = state.noteCategories.filter((category) => category.id !== id);
     saveState(state);
     return { ok: true };
   },

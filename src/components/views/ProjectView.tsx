@@ -13,7 +13,7 @@ import {
   FileText,
   X,
 } from 'lucide-react';
-import { AttachmentItem, Employee, ProjectItem } from '../../types';
+import { AttachmentItem, Employee, ProjectItem, canManageContent } from '../../types';
 import { api, formatFileSize } from '../../utils/api';
 
 interface ProjectViewProps {
@@ -38,6 +38,8 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
   const [newProjAttachments, setNewProjAttachments] = useState<AttachmentItem[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const canManageProjects = canManageContent(currentUser.role);
 
   const modalFileRef = useRef<HTMLInputElement>(null);
   const detailFileRef = useRef<HTMLInputElement>(null);
@@ -74,7 +76,7 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
         status: newStatus,
       });
     } catch (err: any) {
-      alert(err?.message || 'Gagal menyimpan pembaruan proyek.');
+      setActionError(err?.message || 'Gagal menyimpan pembaruan proyek.');
       await onRefreshData();
     }
   };
@@ -156,8 +158,25 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
       setShowAddProjectModal(false);
       await onRefreshData();
       setActiveProject(project);
+      setActionError(null);
     } catch (err: any) {
-      alert(err?.message || 'Gagal membuat proyek baru.');
+      setActionError(err?.message || 'Gagal membuat proyek baru.');
+    }
+  };
+
+  const handleDeleteProject = async (project: ProjectItem) => {
+    if (!canManageProjects) return;
+    if (!confirm(`Hapus proyek “${project.title}”? Daftar tugas, progres, dan lampiran proyek ini juga akan dihapus.`)) return;
+
+    setActionError(null);
+    try {
+      await api.deleteProject(project.id);
+      const remainingProjects = projects.filter((item) => item.id !== project.id);
+      setProjects(remainingProjects);
+      if (activeProject?.id === project.id) setActiveProject(remainingProjects[0] || null);
+      await onRefreshData();
+    } catch (err: any) {
+      setActionError(err?.message || 'Gagal menghapus proyek.');
     }
   };
 
@@ -174,6 +193,7 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
         </div>
 
         <button
+          type="button"
           onClick={() => {
             setUploadError(null);
             setShowAddProjectModal(true);
@@ -186,9 +206,18 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
       </div>
 
       {uploadError && (
-        <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-sm font-medium rounded-md flex items-center justify-between">
+        <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-sm font-medium rounded-md flex items-center justify-between">
           <span>{uploadError}</span>
-          <button onClick={() => setUploadError(null)} className="cursor-pointer"><X className="w-4 h-4" /></button>
+          <button type="button" onClick={() => setUploadError(null)} aria-label="Tutup pesan" className="cursor-pointer"><X className="w-4 h-4" /></button>
+        </div>
+      )}
+
+      {actionError && (
+        <div role="alert" className="alert-error flex items-start justify-between gap-3">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError(null)} aria-label="Tutup pesan" className="shrink-0">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       )}
 
@@ -200,38 +229,57 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
             return (
               <div
                 key={p.id}
-                onClick={() => setActiveProject(p)}
-                className={`p-4 rounded-lg border cursor-pointer transition-colors ${
+                className={`rounded-lg border transition-colors ${
                   isSelected
                     ? 'bg-blue-50/70 dark:bg-blue-950/30 border-bpp-marine shadow-sm'
                     : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">{p.title}</h3>
-                  <span className="px-2 py-0.5 text-xs font-bold rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
-                    {p.progressPercent}%
-                  </span>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                  Ketua: <strong>{p.leader}</strong>
-                </p>
-                <div className="mt-2.5 w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-                  <div
-                    className="bg-bpp-marine h-full transition-all duration-300"
-                    style={{ width: `${p.progressPercent}%` }}
-                  />
-                </div>
-                <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span className="inline-flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5" />
-                    {p.deadline}
-                  </span>
-                  <span>{p.tasks.length} Tugas • {p.attachments?.length || 0} Lampiran</span>
-                </div>
+                <button type="button" onClick={() => setActiveProject(p)} className="w-full rounded-lg p-4 text-left">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="min-w-0 text-base font-bold text-slate-900 dark:text-white">{p.title}</h3>
+                    <span className="px-2 py-0.5 text-xs font-bold rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
+                      {p.progressPercent}%
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                    Ketua: <strong>{p.leader}</strong>
+                  </p>
+                  <div className="mt-2.5 w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                    <div
+                      className="bg-bpp-marine h-full transition-all duration-300"
+                      style={{ width: `${p.progressPercent}%` }}
+                    />
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                      {p.deadline}
+                    </span>
+                    <span>{p.tasks.length} Tugas • {p.attachments?.length || 0} Lampiran</span>
+                  </div>
+                </button>
+                {canManageProjects && (
+                  <div className="flex justify-end px-3 pb-2">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteProject(p)}
+                      aria-label={`Hapus proyek ${p.title}`}
+                      title="Hapus proyek"
+                      className="btn-icon h-9 w-9 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}
+          {projects.length === 0 && (
+            <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">
+              Belum ada proyek. Gunakan tombol “Buat Project Baru” untuk menambahkan.
+            </p>
+          )}
         </div>
 
         {/* Active Project Detail */}

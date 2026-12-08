@@ -11,17 +11,19 @@ import {
   X,
   AlertCircle,
 } from 'lucide-react';
-import { AttachmentItem, Employee, NoteItem } from '../../types';
+import { AttachmentItem, DocumentCategory, Employee, NoteItem, canManageContent } from '../../types';
 import { api, formatFileSize } from '../../utils/api';
 
 interface CatatanViewProps {
   notes: NoteItem[];
+  noteCategories: DocumentCategory[];
   currentUser: Employee;
   onRefreshData: () => Promise<void>;
 }
 
 export const CatatanView: React.FC<CatatanViewProps> = ({
   notes,
+  noteCategories,
   currentUser,
   onRefreshData,
 }) => {
@@ -30,22 +32,28 @@ export const CatatanView: React.FC<CatatanViewProps> = ({
   const [editingNote, setEditingNote] = useState<NoteItem | null>(null);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [category, setCategory] = useState<'NOTULENSI' | 'TEKNIS_LAB' | 'MEMO'>('TEKNIS_LAB');
+  const [category, setCategory] = useState('TEKNIS_LAB');
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [showCategoryForm, setShowCategoryForm] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [savingCategory, setSavingCategory] = useState(false);
+  const canManageNotes = canManageContent(currentUser.role);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const filtered = notes.filter(
     (n) => selectedCategory === 'ALL' || n.category === selectedCategory
   );
+  const categoryName = (id: string) => noteCategories.find((item) => item.id === id)?.name || id;
 
   const handleOpenAdd = () => {
     setEditingNote(null);
     setTitle('');
     setContent('');
-    setCategory('TEKNIS_LAB');
+    setCategory(noteCategories.find((item) => item.id === 'TEKNIS_LAB')?.id || noteCategories[0]?.id || '');
     setAttachments([]);
     setUploadError(null);
     setShowModal(true);
@@ -79,7 +87,8 @@ export const CatatanView: React.FC<CatatanViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !content.trim()) return;
+    if (!title.trim() || !content.trim() || !category) return;
+    setNotice(null);
     try {
       if (editingNote) {
         await api.updateNote(editingNote.id, { title: title.trim(), content: content.trim(), category });
@@ -93,18 +102,55 @@ export const CatatanView: React.FC<CatatanViewProps> = ({
       }
       setShowModal(false);
       await onRefreshData();
+      setNotice({ type: 'success', text: editingNote ? 'Catatan diperbarui.' : 'Catatan ditambahkan.' });
     } catch (err: any) {
-      alert(err?.message || 'Gagal menyimpan catatan.');
+      setNotice({ type: 'error', text: err?.message || 'Gagal menyimpan catatan.' });
     }
   };
 
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Hapus catatan: "${name}"?`)) return;
+    setNotice(null);
     try {
       await api.deleteNote(id);
       await onRefreshData();
+      setNotice({ type: 'success', text: 'Catatan dihapus.' });
     } catch (err: any) {
-      alert(err?.message || 'Gagal menghapus catatan.');
+      setNotice({ type: 'error', text: err?.message || 'Gagal menghapus catatan.' });
+    }
+  };
+
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCategoryName.trim() || savingCategory) return;
+    setSavingCategory(true);
+    setNotice(null);
+    try {
+      const { category: addedCategory } = await api.addNoteCategory(newCategoryName);
+      await onRefreshData();
+      setSelectedCategory(addedCategory.id);
+      setCategory(addedCategory.id);
+      setNewCategoryName('');
+      setShowCategoryForm(false);
+      setNotice({ type: 'success', text: `Kategori “${addedCategory.name}” ditambahkan.` });
+    } catch (err: any) {
+      setNotice({ type: 'error', text: err?.message || 'Gagal menambahkan kategori.' });
+    } finally {
+      setSavingCategory(false);
+    }
+  };
+
+  const handleDeleteCategory = async (noteCategory: DocumentCategory) => {
+    if (!canManageNotes) return;
+    if (!confirm(`Hapus kategori “${noteCategory.name}”? Catatan yang memakainya perlu dipindahkan terlebih dahulu.`)) return;
+    setNotice(null);
+    try {
+      await api.deleteNoteCategory(noteCategory.id);
+      if (selectedCategory === noteCategory.id) setSelectedCategory('ALL');
+      await onRefreshData();
+      setNotice({ type: 'success', text: `Kategori “${noteCategory.name}” dihapus.` });
+    } catch (err: any) {
+      setNotice({ type: 'error', text: err?.message || 'Gagal menghapus kategori.' });
     }
   };
 
@@ -121,6 +167,7 @@ export const CatatanView: React.FC<CatatanViewProps> = ({
         </div>
 
         <button
+          type="button"
           onClick={handleOpenAdd}
           className="min-h-[44px] px-4 py-2 bg-bpp-amber hover:bg-bpp-amber-hover text-white text-sm font-bold rounded-md shadow-sm flex items-center gap-2 self-start sm:self-auto cursor-pointer"
         >
@@ -129,27 +176,96 @@ export const CatatanView: React.FC<CatatanViewProps> = ({
         </button>
       </div>
 
+      {notice && (
+        <div role={notice.type === 'error' ? 'alert' : 'status'} className={`${notice.type === 'error' ? 'alert-error' : 'alert-success'} flex items-start justify-between gap-3`}>
+          <span>{notice.text}</span>
+          <button type="button" onClick={() => setNotice(null)} aria-label="Tutup pesan" className="shrink-0">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {[
-          { id: 'ALL', label: 'Semua Kategori' },
-          { id: 'TEKNIS_LAB', label: 'Teknis Pengujian Lab' },
-          { id: 'NOTULENSI', label: 'Notulensi Rapat' },
-          { id: 'MEMO', label: 'Memo Kedinasan' },
-        ].map((tab) => (
+        <button
+          type="button"
+          aria-pressed={selectedCategory === 'ALL'}
+          onClick={() => setSelectedCategory('ALL')}
+          className={`min-h-[42px] px-4 py-2 rounded-md text-xs sm:text-sm font-bold shrink-0 cursor-pointer transition-colors ${
+            selectedCategory === 'ALL'
+              ? 'bg-bpp-marine text-white shadow-sm'
+              : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700'
+          }`}
+        >
+          Semua Kategori
+        </button>
+        {noteCategories.map((noteCategory) => {
+          const selected = selectedCategory === noteCategory.id;
+          return (
+            <div key={noteCategory.id} className={`inline-flex shrink-0 items-center rounded-md border ${selected ? 'border-bpp-marine bg-bpp-marine text-white shadow-sm' : 'border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
+              <button
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setSelectedCategory(noteCategory.id)}
+                className="min-h-[40px] px-3.5 py-2 text-xs font-bold sm:text-sm"
+              >
+                {noteCategory.name}
+              </button>
+              {canManageNotes && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteCategory(noteCategory)}
+                  aria-label={`Hapus kategori ${noteCategory.name}`}
+                  title="Hapus kategori"
+                  className={`mr-1 inline-flex h-8 w-8 items-center justify-center rounded ${selected ? 'text-white/80 hover:bg-white/15 hover:text-white' : 'text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-rose-950/40 dark:hover:text-rose-400'}`}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {canManageNotes && (
           <button
-            key={tab.id}
-            onClick={() => setSelectedCategory(tab.id)}
-            className={`min-h-[42px] px-4 py-2 rounded-md text-xs sm:text-sm font-bold shrink-0 cursor-pointer transition-colors ${
-              selectedCategory === tab.id
-                ? 'bg-bpp-marine text-white shadow-sm'
-                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700'
-            }`}
+            type="button"
+            onClick={() => {
+              setShowCategoryForm((open) => !open);
+              setNewCategoryName('');
+              setNotice(null);
+            }}
+            aria-label="Tambah kategori catatan"
+            title="Tambah kategori"
+            className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-bpp-marine hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-300 dark:hover:bg-slate-700"
           >
-            {tab.label}
+            <Plus className="h-5 w-5" aria-hidden="true" />
           </button>
-        ))}
+        )}
       </div>
+
+      {showCategoryForm && canManageNotes && (
+        <form onSubmit={handleAddCategory} className="flex flex-col gap-2 rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900 sm:flex-row sm:items-center">
+          <div className="field min-w-0 flex-1">
+            <label htmlFor="new-note-category" className="field-label field-label--required">Nama kategori</label>
+            <input
+              id="new-note-category"
+              name="noteCategory"
+              value={newCategoryName}
+              onChange={(event) => setNewCategoryName(event.target.value)}
+              maxLength={40}
+              required
+              autoComplete="off"
+              placeholder="Contoh: Laporan Kegiatan…"
+              className="field-input"
+            />
+          </div>
+          <div className="flex gap-2 sm:pt-6">
+            <button type="button" onClick={() => setShowCategoryForm(false)} disabled={savingCategory} className="btn-secondary">Batal</button>
+            <button type="submit" disabled={savingCategory || !newCategoryName.trim()} className="btn-primary">
+              {savingCategory ? 'Menyimpan…' : 'Simpan Kategori'}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Notes Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -161,7 +277,7 @@ export const CatatanView: React.FC<CatatanViewProps> = ({
             <div>
               <div className="flex items-center justify-between gap-2 mb-2">
                 <span className="px-2.5 py-0.5 text-xs font-bold rounded bg-blue-50 text-bpp-marine border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800">
-                  {n.category}
+                  {categoryName(n.category)}
                 </span>
                 <div className="flex items-center gap-1">
                   <button
@@ -238,12 +354,12 @@ export const CatatanView: React.FC<CatatanViewProps> = ({
                 <label className="block text-sm font-bold mb-1">Kategori</label>
                 <select
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as any)}
+                  onChange={(e) => setCategory(e.target.value)}
                   className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
                 >
-                  <option value="TEKNIS_LAB">Teknis Pengujian Lab</option>
-                  <option value="NOTULENSI">Notulensi Rapat</option>
-                  <option value="MEMO">Memo Kedinasan</option>
+                  {noteCategories.map((noteCategory) => (
+                    <option key={noteCategory.id} value={noteCategory.id}>{noteCategory.name}</option>
+                  ))}
                 </select>
               </div>
 

@@ -52,6 +52,7 @@ export const App: React.FC = () => {
   const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [notes, setNotes] = useState<NoteItem[]>([]);
+  const [noteCategories, setNoteCategories] = useState<{ id: string; name: string }[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [documentCategories, setDocumentCategories] = useState<{ id: string; name: string }[]>([]);
@@ -86,6 +87,7 @@ export const App: React.FC = () => {
       setSchedules(data.schedules);
       setProjects(data.projects);
       setNotes(data.notes);
+      setNoteCategories(data.noteCategories);
       setDocuments(data.documents);
       setDocumentCategories(data.documentCategories);
       setAnnouncements(data.announcements);
@@ -318,6 +320,7 @@ export const App: React.FC = () => {
           {activeTab === 'catatan' && (
             <CatatanView
               notes={notes}
+              noteCategories={noteCategories}
               currentUser={currentUser}
               onRefreshData={loadBootstrapData}
             />
