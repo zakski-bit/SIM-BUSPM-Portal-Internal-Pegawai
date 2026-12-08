@@ -9,7 +9,7 @@ html {
 
 @layer base {
   body {
-    @apply bg-white text-slate-900 dark:bg-[#0B1120] dark:text-slate-100 antialiased;
+    @apply bg-white text-slate-900 dark:bg-[#0B1120] dark:text-slate-100 font-medium;
     line-height: 1.6;
   }
 
@@ -44,7 +44,7 @@ html {
 
   .field-input {
     @apply min-h-[44px] w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900
-           placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100
+           font-medium placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100
            disabled:cursor-not-allowed disabled:opacity-60;
   }
   .field-input[aria-invalid='true'] { @apply border-rose-500; }
@@ -87,6 +87,17 @@ html {
   .modal-footer { @apply flex flex-col-reverse gap-2 border-t border-slate-200 px-5 py-3.5 dark:border-slate-800 sm:flex-row sm:justify-end; }
 }
 
+/* Secondary copy should remain quiet without fading into the background. */
+@layer utilities {
+  html:not(.dark) .text-slate-400,
+  html:not(.dark) .text-slate-500 { @apply text-slate-600; }
+
+  html.dark .text-slate-400,
+  html.dark .text-slate-500,
+  html.dark .dark\:text-slate-400,
+  html.dark .dark\:text-slate-500 { @apply text-slate-300; }
+}
+
 /* Custom thin scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
@@ -105,3 +116,4 @@ html {
 .dark ::-webkit-scrollbar-thumb {
   background: #334155;
 }
+
