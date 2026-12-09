@@ -85,39 +85,40 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ isOpen, onClose })
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-4xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
-        <div className="p-4 sm:p-5 bg-slate-900 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-rose-500/20 rounded-md border border-rose-500/30">
+    <div className="modal-backdrop backdrop-blur-sm">
+      <div className="modal-panel max-w-4xl">
+        <div className="modal-header shrink-0 border-transparent bg-slate-900 text-white">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="hidden shrink-0 rounded-md border border-rose-500/30 bg-rose-500/20 p-2 sm:block">
               <ShieldAlert className="w-5 h-5 text-rose-400" />
             </div>
-            <div>
-              <h2 className="text-base font-bold flex items-center gap-2">
-                <span>Log Aktivitas & Keamanan Sistem</span>
-                <span className="text-[11px] bg-indigo-600 text-white px-2 py-0.5 rounded font-mono">Super Admin</span>
+            <div className="min-w-0">
+              <h2 className="flex flex-wrap items-center gap-2 text-base font-bold">
+                <span>Log Aktivitas &amp; Keamanan Sistem</span>
+                <span className="rounded bg-indigo-600 px-2 py-0.5 font-mono text-[11px] text-white">Super Admin</span>
               </h2>
-              <p className="text-xs text-slate-300">
+              <p className="truncate text-xs text-slate-300">
                 Rekam jejak autentikasi, perubahan akun, upload berkas, dan aktivitas database
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-white rounded-md cursor-pointer"
+            aria-label="Tutup log aktivitas"
+            className="btn-icon h-11 w-11 shrink-0 text-slate-400 hover:bg-white/10 hover:text-white"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 p-3 sm:p-4 dark:border-slate-800 dark:bg-slate-800/80">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-slate-600 dark:text-slate-300 font-semibold mr-1">Filter:</span>
             {['ALL', 'INFO', 'WARNING', 'CRITICAL'].map((sev) => (
               <button
                 key={sev}
                 onClick={() => setFilterSeverity(sev)}
-                className={`px-3 py-1.5 rounded-md font-bold cursor-pointer transition-colors ${
+                className={`min-h-[40px] px-3 py-1.5 rounded-md font-bold cursor-pointer transition-colors ${
                   filterSeverity === sev
                     ? 'bg-bpp-marine text-white'
                     : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
@@ -131,14 +132,14 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ isOpen, onClose })
           <div className="flex items-center gap-2">
             <button
               onClick={loadLogs}
-              className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-md flex items-center gap-1.5 cursor-pointer"
+              className="flex min-h-[40px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Muat Ulang</span>
             </button>
             <button
               onClick={handleExportLogs}
-              className="px-3 py-1.5 bg-bpp-marine hover:bg-bpp-marine-dark text-white text-xs font-bold rounded-md flex items-center gap-1.5 cursor-pointer"
+              className="flex min-h-[40px] items-center gap-1.5 rounded-md bg-bpp-marine px-3 py-1.5 text-xs font-bold text-white hover:bg-bpp-marine-dark cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Ekspor JSON</span>
@@ -146,7 +147,7 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ isOpen, onClose })
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-2.5 bg-white dark:bg-[#0B1120]">
+        <div className="flex-1 space-y-2.5 overflow-y-auto bg-white p-3 sm:p-4 dark:bg-[#0B1120]">
           {filtered.length === 0 ? (
             <div className="py-12 text-center text-slate-500 text-sm">
               <Activity className="w-8 h-8 mx-auto mb-2 opacity-30" />

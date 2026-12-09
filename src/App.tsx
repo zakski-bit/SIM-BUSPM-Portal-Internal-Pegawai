@@ -278,7 +278,7 @@ export const App: React.FC = () => {
           />
         </div>
 
-        <main className="flex-1 bg-white dark:bg-[#0B1120] p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 overflow-y-auto transition-colors">
+        <main className="flex-1 min-w-0 bg-white dark:bg-[#0B1120] p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 overflow-y-auto transition-colors">
           {actionError && (
             <div role="alert" className="alert-error mb-4 flex items-start justify-between gap-3">
               <span>{actionError}</span>

@@ -154,11 +154,11 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
           >
             <div>
               {/* Category Pill & Date */}
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[10px] font-bold px-2 py-0.5 bg-blue-50 text-bpp-marine border border-blue-200 dark:bg-blue-950 dark:border-blue-800 dark:text-blue-300 rounded">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="min-w-0 truncate text-[10px] font-bold px-2 py-0.5 bg-blue-50 text-bpp-marine border border-blue-200 dark:bg-blue-950 dark:border-blue-800 dark:text-blue-300 rounded">
                   {categoryName(item.category)}
                 </span>
-                <span className="font-mono text-xs font-bold text-bpp-amber">
+                <span className="shrink-0 font-mono text-xs font-bold text-bpp-amber">
                   {item.dateStr}
                 </span>
               </div>
@@ -203,16 +203,29 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
 
       {/* Modal Add Schedule */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 max-w-md w-full shadow-2xl">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white mb-1">
-              Tambah Jadwal Kegiatan Balai
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-              Masukkan agenda resmi ke kalender operasional Balai Uji Standar PPMHKP
-            </p>
+        <div className="modal-backdrop backdrop-blur-sm">
+          <div className="modal-panel max-w-md">
+            <div className="modal-header">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Tambah Jadwal Kegiatan Balai
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Masukkan agenda resmi ke kalender operasional Balai Uji Standar PPMHKP
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                aria-label="Tutup tambah jadwal"
+                className="btn-icon h-11 w-11 shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="modal-body space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Nama Kegiatan / Agenda
@@ -222,7 +235,7 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Contoh: Kalibrasi Spektrofotometer AAS Lab Kimia"
-                  className="w-full p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-bpp-marine"
+                  className="w-full min-h-[44px] p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-bpp-marine"
                   required
                 />
               </div>
@@ -236,7 +249,7 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
                     type="date"
                     value={dateStr}
                     onChange={(e) => setDateStr(e.target.value)}
-                    className="w-full p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
+                    className="w-full min-h-[44px] p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
                     required
                   />
                 </div>
@@ -248,7 +261,7 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
                     type="text"
                     value={timeStr}
                     onChange={(e) => setTimeStr(e.target.value)}
-                    className="w-full p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
+                    className="w-full min-h-[44px] p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
                     required
                   />
                 </div>
@@ -262,7 +275,7 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  className="w-full p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
+                  className="w-full min-h-[44px] p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
                   required
                 />
               </div>
@@ -274,7 +287,7 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
+                  className="w-full min-h-[44px] p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
                 >
                   {scheduleCategories.map((option) => (
                     <option key={option.id} value={option.id}>
@@ -284,18 +297,17 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
                 </select>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 mt-4">
+              </div>
+
+              <div className="modal-footer">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                  className="btn-secondary"
                 >
                   Batal
                 </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 bg-bpp-marine hover:bg-bpp-marine-dark text-white text-xs font-bold rounded-md shadow-sm cursor-pointer"
-                >
+                <button type="submit" className="btn-primary">
                   Simpan Jadwal
                 </button>
               </div>
@@ -306,64 +318,71 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
 
       {/* Modal Manage Categories */}
       {showCategoryModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 max-w-md w-full shadow-2xl">
-            <div className="flex items-start justify-between mb-1">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                Kelola Kategori Agenda
-              </h2>
+        <div className="modal-backdrop backdrop-blur-sm">
+          <div className="modal-panel max-w-md">
+            <div className="modal-header">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Kelola Kategori Agenda
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Tambah atau hapus kategori yang dipakai untuk mengelompokkan jadwal kegiatan.
+                </p>
+              </div>
               <button
+                type="button"
                 onClick={() => setShowCategoryModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                aria-label="Tutup kelola kategori"
+                className="btn-icon h-11 w-11 shrink-0"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-              Tambah atau hapus kategori yang dipakai untuk mengelompokkan jadwal kegiatan.
-            </p>
 
-            <form onSubmit={handleAddCategory} className="flex items-center gap-2 mb-4">
+            <div className="modal-body">
+            <form onSubmit={handleAddCategory} className="flex items-center gap-2">
               <input
                 type="text"
                 value={newCategoryName}
                 onChange={(e) => setNewCategoryName(e.target.value)}
                 placeholder="Nama kategori baru"
-                className="flex-1 p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-bpp-marine"
+                className="min-h-[44px] flex-1 p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-bpp-marine"
               />
               <button
                 type="submit"
-                className="px-3 py-2 bg-bpp-marine hover:bg-bpp-marine-dark text-white text-xs font-bold rounded-md shadow-sm cursor-pointer"
+                className="btn-primary px-4"
               >
                 Tambah
               </button>
             </form>
 
             {categoryError && (
-              <p className="text-xs text-rose-600 dark:text-rose-400 mb-3">{categoryError}</p>
+              <p className="text-xs text-rose-600 dark:text-rose-400">{categoryError}</p>
             )}
 
-            <div className="space-y-1.5 max-h-64 overflow-y-auto">
+            <div className="max-h-64 space-y-1.5 overflow-y-auto">
               {scheduleCategories.map((option) => (
                 <div
                   key={option.id}
-                  className="flex items-center justify-between px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
                 >
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <span className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
                     {option.name}
                   </span>
                   <button
                     onClick={() => handleDeleteCategory(option.id, option.name)}
                     title="Hapus kategori"
-                    className="p-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                    aria-label={`Hapus kategori ${option.name}`}
+                    className="btn-icon h-10 w-10 shrink-0 text-slate-400 hover:text-rose-600"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               ))}
               {scheduleCategories.length === 0 && (
                 <p className="text-xs text-slate-400">Belum ada kategori agenda.</p>
               )}
+            </div>
             </div>
           </div>
         </div>

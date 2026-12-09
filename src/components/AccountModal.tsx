@@ -78,21 +78,21 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full shadow-2xl overflow-hidden">
+    <div className="modal-backdrop backdrop-blur-sm">
+      <div className="modal-panel max-w-lg">
         {/* Header */}
-        <div className="p-5 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Pengaturan Akun Saya</h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+        <div className="modal-header">
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-bold text-slate-900 dark:text-white">Pengaturan Akun Saya</h2>
+            <p className="truncate text-xs text-slate-600 dark:text-slate-400">
               {currentUser.name} • {getRoleLabel(currentUser.role)}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup"
-            className="p-2 rounded-md text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+            aria-label="Tutup pengaturan akun"
+            className="btn-icon h-11 w-11 shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -126,7 +126,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="modal-body">
           {feedback && (
             <div
               className={`p-3.5 rounded-md border text-sm font-medium flex items-start gap-2.5 ${

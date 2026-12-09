@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Lock, User, AlertCircle, HelpCircle, ShieldCheck, Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, Lock, User, AlertCircle, HelpCircle, ShieldCheck, Eye, EyeOff, X } from 'lucide-react';
 import { Employee } from '../types';
 import { api } from '../utils/api';
 
@@ -230,13 +230,23 @@ export const LoginGateway: React.FC<LoginGatewayProps> = ({
 
       {/* Help Modal */}
       {showHelpModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 max-w-md w-full shadow-2xl text-slate-800 dark:text-slate-200">
-            <div className="flex items-center gap-2 mb-3 text-bpp-marine dark:text-blue-400 font-bold text-base">
-              <HelpCircle className="w-5 h-5 text-bpp-amber" />
-              <span>Panduan Masuk Akun SIM-BUSPM</span>
+        <div className="modal-backdrop backdrop-blur-sm">
+          <div className="modal-panel max-w-md text-slate-800 dark:text-slate-200">
+            <div className="modal-header">
+              <div className="flex min-w-0 items-center gap-2 font-bold text-base text-bpp-marine dark:text-blue-400">
+                <HelpCircle className="w-5 h-5 shrink-0 text-bpp-amber" />
+                <span className="min-w-0 truncate">Panduan Masuk Akun SIM-BUSPM</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHelpModal(false)}
+                aria-label="Tutup panduan"
+                className="btn-icon h-11 w-11 shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-            <div className="space-y-3 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+            <div className="modal-body text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
               <p>
                 1. Masukkan <strong>NIP</strong> Anda (boleh pakai spasi atau tanpa spasi) atau <strong>Username</strong> (contoh: <code>zaenal.arifin</code>).
               </p>
@@ -247,13 +257,15 @@ export const LoginGateway: React.FC<LoginGatewayProps> = ({
                 Lupa password? Hubungi Admin Operasional.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowHelpModal(false)}
-              className="w-full min-h-[44px] mt-5 py-2.5 bg-bpp-marine hover:bg-bpp-marine-dark text-white text-sm font-bold rounded-md shadow-sm transition-colors cursor-pointer"
-            >
-              Saya Mengerti, Tutup
-            </button>
+            <div className="modal-footer">
+              <button
+                type="button"
+                onClick={() => setShowHelpModal(false)}
+                className="btn-primary w-full sm:w-auto"
+              >
+                Saya Mengerti, Tutup
+              </button>
+            </div>
           </div>
         </div>
       )}

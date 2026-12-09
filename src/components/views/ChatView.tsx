@@ -149,7 +149,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
             <button
               type="button"
               onClick={() => setChatMode('CHANNEL')}
-              className={`min-h-[42px] py-2 rounded-md text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`min-h-[44px] px-2 py-2 rounded-md text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
                 chatMode === 'CHANNEL'
                   ? 'bg-bpp-marine text-white'
                   : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
@@ -161,7 +161,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
             <button
               type="button"
               onClick={() => setChatMode('DIRECT')}
-              className={`min-h-[42px] py-2 rounded-md text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`min-h-[44px] px-2 py-2 rounded-md text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
                 chatMode === 'DIRECT'
                   ? 'bg-bpp-marine text-white'
                   : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
@@ -248,12 +248,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
               <button
                 type="button"
                 onClick={() => setMobileView('LIST')}
-                className="md:hidden p-2 rounded-md bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 cursor-pointer"
+                aria-label="Kembali ke daftar chat"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white dark:bg-slate-800 dark:border-slate-700 md:hidden cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
-              <div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+              <div className="min-w-0">
+                <h2 className="truncate text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                   {chatMode === 'CHANNEL'
                     ? `# ${channels.find((c) => c.id === activeChannelId)?.name}`
                     : activeDirectUser.name}
@@ -354,7 +355,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
           {/* Input Bar */}
           <form
             onSubmit={handleSendMessage}
-            className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex items-center gap-2"
+            className="flex items-center gap-2 border-t border-slate-200 bg-slate-50 p-2 sm:p-3 dark:border-slate-800 dark:bg-slate-900"
           >
             <input
               ref={fileInputRef}
@@ -368,27 +369,28 @@ export const ChatView: React.FC<ChatViewProps> = ({
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
               title="Lampirkan file (Maksimal 10 MB)"
-              className="min-h-[44px] px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 rounded-md flex items-center gap-1.5 text-xs font-bold cursor-pointer shrink-0"
+              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-xs font-bold text-slate-700 hover:bg-slate-100 sm:px-3 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
             >
               <Paperclip className="w-4 h-4" />
-              <span className="hidden sm:inline">{uploading ? 'Mengunggah...' : 'File (Max 10MB)'}</span>
+              <span className="hidden md:inline">{uploading ? 'Mengunggah...' : 'File (Max 10MB)'}</span>
             </button>
 
             <input
               type="text"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              placeholder="Ketik pesan di sini..."
-              className="flex-1 min-h-[44px] px-4 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
+              placeholder="Ketik pesan..."
+              className="min-h-[44px] min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
             />
 
             <button
               type="submit"
               disabled={sending || uploading}
-              className="min-h-[44px] px-4 py-2 bg-bpp-amber hover:bg-bpp-amber-hover disabled:bg-slate-400 text-white text-sm font-bold rounded-md flex items-center gap-1.5 cursor-pointer shrink-0"
+              aria-label="Kirim pesan"
+              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-md bg-bpp-amber px-3 text-sm font-bold text-white hover:bg-bpp-amber-hover disabled:bg-slate-400 sm:px-4 cursor-pointer"
             >
               <Send className="w-4 h-4" />
-              <span>Kirim</span>
+              <span className="hidden sm:inline">Kirim</span>
             </button>
           </form>
         </div>

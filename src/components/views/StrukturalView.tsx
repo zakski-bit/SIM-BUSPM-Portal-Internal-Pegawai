@@ -288,35 +288,37 @@ export const StrukturalView: React.FC = () => {
       </div>
 
       {/* View Switcher: Interactive Digital Hierarchy vs Scan of Official 2026 Chart */}
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-        <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-md text-xs font-semibold">
+      <div className="flex flex-col gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex w-full items-center gap-2 overflow-x-auto rounded-md bg-slate-100 p-1 text-xs font-semibold dark:bg-slate-800 sm:w-auto">
           <button
             type="button"
             onClick={() => setActiveTab('diagram')}
-            className={`px-3 py-1.5 rounded transition-all flex items-center gap-2 cursor-pointer ${
+            className={`flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded px-3 py-1.5 transition-all cursor-pointer ${
               activeTab === 'diagram'
                 ? 'bg-white dark:bg-slate-700 text-bpp-marine dark:text-white shadow-sm font-bold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
             }`}
           >
             <Network className="w-3.5 h-3.5" />
-            <span>Bagan Digital Interaktif (Foto Resmi)</span>
+            <span>Bagan Digital</span>
+            <span className="hidden lg:inline">Interaktif (Foto Resmi)</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('scan')}
-            className={`px-3 py-1.5 rounded transition-all flex items-center gap-2 cursor-pointer ${
+            className={`flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded px-3 py-1.5 transition-all cursor-pointer ${
               activeTab === 'scan'
                 ? 'bg-white dark:bg-slate-700 text-bpp-marine dark:text-white shadow-sm font-bold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
             }`}
           >
             <ImageIcon className="w-3.5 h-3.5" />
-            <span>Dokumen Bagan Gambar Asli 2026</span>
+            <span>Bagan Gambar Asli</span>
+            <span className="hidden lg:inline">2026</span>
           </button>
         </div>
 
-        <span className="text-[11px] text-slate-400 hidden sm:inline">
+        <span className="hidden text-[11px] text-slate-400 sm:inline">
           {activeTab === 'diagram' ? 'Klik kartu pejabat untuk melihat profil & tupoksi' : 'Berkas scan bagan asli penetapan tahun 2026'}
         </span>
       </div>
@@ -580,22 +582,22 @@ export const StrukturalView: React.FC = () => {
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setZoomLevel((z) => Math.max(0.7, z - 0.15))}
-                className="p-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded text-slate-700 dark:text-slate-300 cursor-pointer"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer"
                 title="Perkecil"
               >
                 <ZoomOut className="w-4 h-4" />
               </button>
-              <span className="text-xs font-mono font-bold w-12 text-center text-slate-600 dark:text-slate-400">
+              <span className="w-12 text-center text-xs font-mono font-bold text-slate-600 dark:text-slate-400">
                 {Math.round(zoomLevel * 100)}%
               </span>
               <button
                 type="button"
                 onClick={() => setZoomLevel((z) => Math.min(2.0, z + 0.15))}
-                className="p-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded text-slate-700 dark:text-slate-300 cursor-pointer"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer"
                 title="Perbesar"
               >
                 <ZoomIn className="w-4 h-4" />
@@ -603,7 +605,7 @@ export const StrukturalView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setZoomLevel(1)}
-                className="p-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded text-slate-700 dark:text-slate-300 cursor-pointer ml-1"
+                className="ml-1 flex min-h-[44px] min-w-[44px] items-center justify-center rounded bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer"
                 title="Reset Zoom"
               >
                 <RotateCcw className="w-4 h-4" />
@@ -611,7 +613,7 @@ export const StrukturalView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleDownloadScan}
-                className="ml-2 px-3 py-1.5 bg-bpp-amber hover:bg-bpp-amber-hover text-white text-xs font-bold rounded flex items-center gap-1.5 cursor-pointer"
+                className="ml-0 flex min-h-[44px] items-center gap-1.5 rounded bg-bpp-amber px-3 text-xs font-bold text-white hover:bg-bpp-amber-hover cursor-pointer sm:ml-2"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Unduh Gambar</span>
@@ -647,10 +649,10 @@ export const StrukturalView: React.FC = () => {
 
       {/* Official Details Modal (Triggered on Card Click) */}
       {selectedOfficial && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 max-w-xl w-full shadow-2xl flex flex-col max-h-[90vh]">
+        <div className="modal-backdrop backdrop-blur-sm">
+          <div className="modal-panel max-w-xl">
             
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+            <div className="modal-header">
               <div className="flex items-center gap-2">
                 <User className="w-5 h-5 text-bpp-marine" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -659,13 +661,14 @@ export const StrukturalView: React.FC = () => {
               </div>
               <button
                 onClick={() => setSelectedOfficial(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+                aria-label="Tutup profil pejabat"
+                className="btn-icon h-11 w-11 shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto my-4 space-y-4">
+            <div className="modal-body">
               
               {/* Header Card with Official Cropped Photo */}
               <div className="flex items-start gap-4 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-md border border-slate-200 dark:border-slate-700">
@@ -714,7 +717,7 @@ export const StrukturalView: React.FC = () => {
               </div>
 
               {/* Contact Information */}
-              <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-slate-200 dark:border-slate-700">
+              <div className="grid grid-cols-1 gap-2 text-xs pt-2 border-t border-slate-200 dark:border-slate-700 sm:grid-cols-2">
                 <div className="p-2 bg-slate-50 dark:bg-slate-800 rounded">
                   <span className="text-[10px] text-slate-400 block">Email Kedinasan:</span>
                   <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{selectedOfficial.email}</span>
@@ -727,18 +730,12 @@ export const StrukturalView: React.FC = () => {
 
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-              <button
-                onClick={() => setSelectedOfficial(null)}
-                className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 cursor-pointer"
-              >
+            <div className="modal-footer">
+              <button onClick={() => setSelectedOfficial(null)} className="btn-secondary">
                 Tutup
               </button>
-              <a
-                href={`mailto:${selectedOfficial.email}`}
-                className="px-3.5 py-1.5 bg-bpp-marine hover:bg-blue-700 text-white text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
-              >
-                <Mail className="w-3.5 h-3.5" />
+              <a href={`mailto:${selectedOfficial.email}`} className="btn-primary">
+                <Mail className="w-4 h-4" />
                 <span>Kirim Email</span>
               </a>
             </div>
@@ -749,9 +746,9 @@ export const StrukturalView: React.FC = () => {
 
       {/* Modal Preview SK */}
       {showSKModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 max-w-2xl w-full shadow-2xl max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+        <div className="modal-backdrop backdrop-blur-sm">
+          <div className="modal-panel max-w-2xl">
+            <div className="modal-header">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-bpp-marine" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -760,13 +757,15 @@ export const StrukturalView: React.FC = () => {
               </div>
               <button
                 onClick={() => setShowSKModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+                aria-label="Tutup pratinjau SK"
+                className="btn-icon h-11 w-11 shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto my-4 p-4 bg-slate-50 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 text-xs font-serif leading-relaxed text-slate-800 dark:text-slate-200 space-y-3">
+            <div className="modal-body">
+            <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 text-xs font-serif leading-relaxed text-slate-800 dark:text-slate-200 space-y-3">
               <div className="text-center font-bold font-sans">
                 <p className="text-sm">KEMENTERIAN KELAUTAN DAN PERIKANAN REPUBLIK INDONESIA</p>
                 <p className="text-xs text-slate-600 dark:text-slate-400">BADAN PENGENDALIAN DAN PENGAWASAN MUTU HASIL KELAUTAN DAN PERIKANAN</p>
@@ -789,19 +788,14 @@ export const StrukturalView: React.FC = () => {
                 Ditetapkan di Jakarta, tanggal 15 Januari 2026.
               </p>
             </div>
+            </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-              <button
-                onClick={() => setShowSKModal(false)}
-                className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 cursor-pointer"
-              >
+            <div className="modal-footer">
+              <button onClick={() => setShowSKModal(false)} className="btn-secondary">
                 Tutup
               </button>
-              <button
-                onClick={handleDownloadDoc}
-                className="px-4 py-1.5 bg-bpp-amber hover:bg-bpp-amber-hover text-white text-xs font-bold rounded flex items-center gap-1.5 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
+              <button onClick={handleDownloadDoc} className="btn-accent">
+                <Download className="w-4 h-4" />
                 <span>Unduh File Bagan.Doc</span>
               </button>
             </div>

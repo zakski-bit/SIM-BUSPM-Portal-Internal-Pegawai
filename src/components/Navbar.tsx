@@ -156,13 +156,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between min-h-[68px] py-2 gap-3">
+        <div className="flex items-center justify-between min-h-[64px] py-2 gap-2 sm:gap-3">
           {/* Logo & Agency Identity */}
           <div
             onClick={() => onNavigateTab('dashboard')}
             className="flex items-center gap-3 shrink-0 cursor-pointer"
           >
-            <img src="/logo-bppmhkp.png" alt="Logo Resmi BPP MHKP" className="h-11 w-auto object-contain" />
+            <img src="/logo-bppmhkp.png" alt="Logo Resmi BPP MHKP" className="h-9 sm:h-11 w-auto object-contain" />
             <div className="hidden sm:block h-7 w-px bg-slate-200 dark:bg-slate-700" />
             <div className="hidden sm:flex flex-col">
               <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
@@ -344,7 +344,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={onToggleDarkMode}
               aria-label="Ubah mode tampilan terang atau gelap"
-              className="min-h-[42px] min-w-[42px] p-2 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center cursor-pointer"
+              className="min-h-[44px] min-w-[44px] p-2 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center cursor-pointer"
             >
               {isDarkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
             </button>
@@ -354,7 +354,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => setShowProfileMenu((prev) => !prev)}
-                className="min-h-[42px] flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                className="min-h-[44px] flex items-center gap-2.5 pl-1.5 pr-2 sm:pl-2 sm:pr-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
                 <div className="w-8 h-8 rounded-md bg-bpp-marine text-white font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden">
                   {currentUser.avatarUrl ? (
@@ -375,7 +375,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
 
               {showProfileMenu && (
-                <div className="absolute right-0 mt-2 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-2xl z-50 overflow-hidden">
+                <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-2xl z-50">
                   <div className="p-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800">
                     <p className="text-sm font-bold text-slate-900 dark:text-white">{currentUser.name}</p>
                     <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{currentUser.jobTitle}</p>

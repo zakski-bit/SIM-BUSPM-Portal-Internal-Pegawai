@@ -276,10 +276,10 @@ export const CatatanView: React.FC<CatatanViewProps> = ({
           >
             <div>
               <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="px-2.5 py-0.5 text-xs font-bold rounded bg-blue-50 text-bpp-marine border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800">
+                <span className="min-w-0 truncate px-2.5 py-0.5 text-xs font-bold rounded bg-blue-50 text-bpp-marine border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800">
                   {categoryName(n.category)}
                 </span>
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                   <button
                     onClick={() => handleOpenEdit(n)}
                     className="p-1.5 text-slate-500 hover:text-bpp-marine cursor-pointer"
@@ -340,16 +340,21 @@ export const CatatanView: React.FC<CatatanViewProps> = ({
 
       {/* Add / Edit Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold">{editingNote ? 'Ubah Catatan' : 'Tulis Catatan Baru'}</h2>
-              <button onClick={() => setShowModal(false)} className="p-1.5 text-slate-500 cursor-pointer">
+        <div className="modal-backdrop backdrop-blur-sm">
+          <div className="modal-panel max-w-lg">
+            <div className="modal-header">
+              <h2 className="min-w-0 truncate text-lg font-bold">{editingNote ? 'Ubah Catatan' : 'Tulis Catatan Baru'}</h2>
+              <button
+                onClick={() => setShowModal(false)}
+                aria-label="Tutup catatan"
+                className="btn-icon h-11 w-11 shrink-0"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="modal-body space-y-4">
               <div>
                 <label className="block text-sm font-bold mb-1">Kategori</label>
                 <select
@@ -418,18 +423,17 @@ export const CatatanView: React.FC<CatatanViewProps> = ({
                 )}
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              </div>
+
+              <div className="modal-footer">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="min-h-[42px] px-4 py-2 text-sm font-semibold bg-slate-100 dark:bg-slate-800 rounded-md cursor-pointer"
+                  className="btn-secondary"
                 >
                   Batal
                 </button>
-                <button
-                  type="submit"
-                  className="min-h-[42px] px-5 py-2 text-sm font-bold bg-bpp-marine text-white rounded-md cursor-pointer"
-                >
+                <button type="submit" className="btn-primary">
                   Simpan Catatan
                 </button>
               </div>

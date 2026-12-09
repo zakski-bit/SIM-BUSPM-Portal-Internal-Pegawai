@@ -52,28 +52,29 @@ export const SystemDatabaseModal: React.FC<SystemDatabaseModalProps> = ({ isOpen
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-        <div className="p-5 bg-slate-900 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-indigo-500/20 rounded-md border border-indigo-400/30">
+    <div className="modal-backdrop backdrop-blur-sm">
+      <div className="modal-panel max-w-2xl">
+        <div className="modal-header shrink-0 border-transparent bg-slate-900 text-white">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="hidden shrink-0 rounded-md border border-indigo-400/30 bg-indigo-500/20 p-2 sm:block">
               <Database className="w-5 h-5 text-indigo-300" />
             </div>
-            <div>
-              <h2 className="text-base font-bold">Manajemen Database & Konfigurasi Sistem</h2>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold">Manajemen Database &amp; Konfigurasi Sistem</h2>
               <p className="text-xs text-slate-300">Khusus Super Admin (IT / System Owner) • SQLite WAL Engine</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-white rounded-md cursor-pointer"
+            aria-label="Tutup manajemen database"
+            className="btn-icon h-11 w-11 shrink-0 text-slate-400 hover:bg-white/10 hover:text-white"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-5">
+        <div className="modal-body">
           {loading || !stats ? (
             <div className="py-8 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
               <RefreshCw className="w-4 h-4 animate-spin" />
@@ -157,13 +158,13 @@ export const SystemDatabaseModal: React.FC<SystemDatabaseModalProps> = ({ isOpen
                     type="text"
                     value={portalName}
                     onChange={(e) => setPortalName(e.target.value)}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
+                    className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
                   />
                 </div>
                 <div className="flex justify-end">
                   <button
                     type="submit"
-                    className="min-h-[42px] px-4 py-2 bg-bpp-marine hover:bg-bpp-marine-dark text-white text-sm font-bold rounded-md cursor-pointer"
+                    className="min-h-[44px] w-full px-4 py-2 bg-bpp-marine hover:bg-bpp-marine-dark text-white text-sm font-bold rounded-md cursor-pointer sm:w-auto"
                   >
                     Simpan Konfigurasi
                   </button>

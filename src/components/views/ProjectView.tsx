@@ -441,10 +441,21 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
 
       {/* Add Project Modal */}
       {showAddProjectModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-6 shadow-2xl">
-            <h2 className="text-lg font-bold mb-4">Buat Project Baru</h2>
-            <form onSubmit={handleCreateProject} className="space-y-4">
+        <div className="modal-backdrop backdrop-blur-sm">
+          <div className="modal-panel max-w-md">
+            <div className="modal-header">
+              <h2 className="min-w-0 truncate text-lg font-bold">Buat Project Baru</h2>
+              <button
+                type="button"
+                onClick={() => setShowAddProjectModal(false)}
+                aria-label="Tutup buat project"
+                className="btn-icon h-11 w-11 shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateProject} className="flex min-h-0 flex-1 flex-col">
+              <div className="modal-body space-y-4">
               <div>
                 <label className="block text-sm font-bold mb-1">Nama Project *</label>
                 <input
@@ -501,18 +512,17 @@ export const ProjectView: React.FC<ProjectViewProps> = ({
                 )}
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              </div>
+
+              <div className="modal-footer">
                 <button
                   type="button"
                   onClick={() => setShowAddProjectModal(false)}
-                  className="min-h-[42px] px-4 py-2 text-sm font-semibold bg-slate-100 dark:bg-slate-800 rounded-md cursor-pointer"
+                  className="btn-secondary"
                 >
                   Batal
                 </button>
-                <button
-                  type="submit"
-                  className="min-h-[42px] px-5 py-2 text-sm font-bold bg-bpp-marine text-white rounded-md cursor-pointer"
-                >
+                <button type="submit" className="btn-primary">
                   Simpan Project
                 </button>
               </div>

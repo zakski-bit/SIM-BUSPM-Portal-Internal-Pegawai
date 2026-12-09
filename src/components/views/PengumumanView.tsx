@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Clock, Plus, Trash2 } from 'lucide-react';
+import { Clock, Plus, Trash2, X } from 'lucide-react';
 import { AnnouncementItem, Employee, canManageContent } from '../../types';
 
 interface PengumumanViewProps {
@@ -125,16 +125,29 @@ export const PengumumanView: React.FC<PengumumanViewProps> = ({
 
       {/* Modal Broadcast Announcement */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 max-w-lg w-full shadow-2xl">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white mb-1">
-              Rilis Pengumuman Resmi Balai
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-              Siaran kedinasan akan tampil pada dashboard dan halaman pengumuman seluruh pegawai
-            </p>
+        <div className="modal-backdrop backdrop-blur-sm">
+          <div className="modal-panel max-w-lg">
+            <div className="modal-header">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Rilis Pengumuman Resmi Balai
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Siaran kedinasan akan tampil pada dashboard dan halaman pengumuman seluruh pegawai
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                aria-label="Tutup pengumuman"
+                className="btn-icon h-11 w-11 shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="modal-body space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Prioritas Siaran
@@ -178,17 +191,19 @@ export const PengumumanView: React.FC<PengumumanViewProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 mt-4">
+              </div>
+
+              <div className="modal-footer">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                  className="btn-secondary"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-bpp-amber hover:bg-bpp-amber-hover text-white text-xs font-bold rounded-md shadow-sm"
+                  className="btn-primary bg-bpp-amber hover:bg-bpp-amber-hover"
                 >
                   Rilis Siaran Resmi
                 </button>

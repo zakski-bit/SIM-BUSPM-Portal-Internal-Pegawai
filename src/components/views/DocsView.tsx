@@ -312,16 +312,21 @@ export const DocsView: React.FC<DocsViewProps> = ({
 
       {/* Add Document Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold">Unggah Dokumen atau Folder</h2>
-              <button onClick={() => setShowAddModal(false)} className="p-1.5 text-slate-500 cursor-pointer">
+        <div className="modal-backdrop backdrop-blur-sm">
+          <div className="modal-panel max-w-md">
+            <div className="modal-header">
+              <h2 className="min-w-0 truncate text-lg font-bold">Unggah Dokumen atau Folder</h2>
+              <button
+                onClick={() => setShowAddModal(false)}
+                aria-label="Tutup unggah dokumen"
+                className="btn-icon h-11 w-11 shrink-0"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleAddSubmit} className="space-y-4">
+            <form onSubmit={handleAddSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="modal-body space-y-4">
               <div>
                 <label className="block text-sm font-bold mb-1">Pilih berkas atau folder</label>
                 {uploadError && (
@@ -362,7 +367,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
                   onChange={(e) => setFormCode(e.target.value)}
                   placeholder="Contoh: SOP-LAB-012"
                   required
-                  className="w-full min-h-[42px] px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
                 />
               </div>
 
@@ -373,7 +378,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
                   required
-                  className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
                 />
               </div>
 
@@ -382,7 +387,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
                 <select
                   value={formCategory}
                   onChange={(e) => setFormCategory(e.target.value as any)}
-                  className="w-full min-h-[42px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
                 >
                   {documentCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
                 </select>
@@ -397,23 +402,25 @@ export const DocsView: React.FC<DocsViewProps> = ({
                   maxLength={32}
                   autoComplete="new-password"
                   placeholder="Kosongkan agar dokumen dapat diakses bebas"
-                  className="w-full min-h-[42px] px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
                 />
                 <p className="mt-1 text-xs text-slate-500">Bila diisi, pengguna harus memasukkan PIN ini untuk mengunduh dokumen.</p>
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              </div>
+
+              <div className="modal-footer">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="min-h-[42px] px-4 py-2 text-sm font-semibold bg-slate-100 dark:bg-slate-800 rounded-md cursor-pointer"
+                  className="btn-secondary"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={saving || uploading}
-                  className="min-h-[42px] px-5 py-2 text-sm font-bold bg-bpp-marine text-white rounded-md cursor-pointer"
+                  className="btn-primary"
                 >
                   {saving ? 'Menyimpan...' : 'Simpan Dokumen'}
                 </button>

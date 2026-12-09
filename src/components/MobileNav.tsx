@@ -59,15 +59,16 @@ export const MobileNav: React.FC<MobileNavProps> = ({
       {/* Mobile Drawer Popup for Secondary Menus */}
       {showMoreMenu && (
         <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 rounded-t-xl p-4 shadow-2xl max-h-[75vh] flex flex-col">
-            <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100 dark:border-slate-800">
+          <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 rounded-t-xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl max-h-[80dvh] flex flex-col">
+            <div className="flex items-center justify-between pb-2 mb-1 border-b border-slate-100 dark:border-slate-800">
               <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                 Menu Layanan Lainnya
               </span>
               <button
                 type="button"
                 onClick={() => setShowMoreMenu(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                aria-label="Tutup menu"
+                className="-mr-2 flex h-11 w-11 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -108,7 +109,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
       )}
 
       {/* Fixed Bottom Bar on Mobile Screens */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-800 backdrop-blur-md px-2 py-1.5 flex items-center justify-around shadow-lg">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-800 backdrop-blur-md px-1 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] flex items-stretch justify-around shadow-lg">
         {primaryTabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -117,21 +118,21 @@ export const MobileNav: React.FC<MobileNavProps> = ({
               key={tab.id}
               id={`mobile-nav-tab-${tab.id}`}
               onClick={() => handleSelectTab(tab.id)}
-              className={`flex flex-col items-center justify-center py-1 px-2 rounded-md transition-all relative cursor-pointer ${
+              className={`flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1 transition-all relative cursor-pointer ${
                 isActive
                   ? 'text-bpp-marine dark:text-blue-400 font-bold'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900'
               }`}
             >
               <div className="relative">
-                <Icon className="w-4 h-4" />
+                <Icon className="w-5 h-5" />
                 {tab.id === 'chat' && unreadChatCount > 0 && (
-                  <span className="absolute -top-1 -right-2 w-3.5 h-3.5 bg-bpp-amber text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-0.5 bg-bpp-amber text-white text-[9px] font-bold rounded-full flex items-center justify-center">
                     {unreadChatCount}
                   </span>
                 )}
               </div>
-              <span className="text-[10px] mt-0.5 leading-none">{tab.label}</span>
+              <span className="text-[10px] leading-none truncate max-w-full">{tab.label}</span>
             </button>
           );
         })}
@@ -139,14 +140,14 @@ export const MobileNav: React.FC<MobileNavProps> = ({
         {/* More Button */}
         <button
           onClick={() => setShowMoreMenu(true)}
-          className={`flex flex-col items-center justify-center py-1 px-2 rounded-md transition-all ${
+          className={`flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1 transition-all cursor-pointer ${
             isMoreActive
               ? 'text-bpp-marine dark:text-blue-400 font-bold'
               : 'text-slate-500 dark:text-slate-400 hover:text-slate-900'
           }`}
         >
-          <MoreHorizontal className="w-4 h-4" />
-          <span className="text-[10px] mt-0.5 leading-none">Lainnya</span>
+          <MoreHorizontal className="w-5 h-5" />
+          <span className="text-[10px] leading-none">Lainnya</span>
         </button>
       </nav>
     </>

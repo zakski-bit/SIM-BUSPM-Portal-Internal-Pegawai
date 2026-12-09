@@ -108,23 +108,23 @@ export const DivisiView: React.FC<DivisiViewProps> = ({ divisions }) => {
             </div>
 
             {/* Footer Coordinator & Interactive Actions */}
-            <div className="px-5 py-3 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-              <div>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Koordinator Teknis:</span>
-                <span className="font-bold text-slate-900 dark:text-white">{div.headName}</span>
+            <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50 px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-800/80 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <div className="min-w-0">
+                <span className="block text-[11px] text-slate-500 dark:text-slate-400">Koordinator Teknis:</span>
+                <span className="block truncate font-bold text-slate-900 dark:text-white">{div.headName}</span>
               </div>
               
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setActiveModalDiv(div)}
-                  className="px-2.5 py-1.5 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 border border-slate-200 dark:border-slate-600 rounded text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  className="flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200 sm:flex-none cursor-pointer"
                 >
-                  <Eye className="w-3.5 h-3.5" />
+                  <Eye className="w-4 h-4" />
                   <span>Detail</span>
                 </button>
                 <button
                   onClick={() => setShowConsultModal(div)}
-                  className="px-2.5 py-1.5 bg-bpp-marine hover:bg-bpp-marine-dark text-white rounded text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  className="flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded bg-bpp-marine px-3 text-xs font-semibold text-white hover:bg-bpp-marine-dark sm:flex-none cursor-pointer"
                 >
                   <span>Konsultasi</span>
                 </button>
@@ -137,21 +137,22 @@ export const DivisiView: React.FC<DivisiViewProps> = ({ divisions }) => {
 
       {/* Modal Detail Divisi */}
       {activeModalDiv && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 max-w-lg w-full shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800 mb-4">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+        <div className="modal-backdrop backdrop-blur-sm">
+          <div className="modal-panel max-w-lg">
+            <div className="modal-header">
+              <h3 className="min-w-0 text-base font-bold text-slate-900 dark:text-white">
                 Informasi Teknis: {activeModalDiv.name}
               </h3>
               <button
                 onClick={() => setActiveModalDiv(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                aria-label="Tutup informasi teknis"
+                className="btn-icon h-11 w-11 shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
+            <div className="modal-body text-xs text-slate-700 dark:text-slate-300">
               <p className="leading-relaxed">{activeModalDiv.description}</p>
               
               <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 space-y-1.5">
@@ -171,11 +172,8 @@ export const DivisiView: React.FC<DivisiViewProps> = ({ divisions }) => {
               </div>
             </div>
 
-            <div className="mt-5 pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end">
-              <button
-                onClick={() => setActiveModalDiv(null)}
-                className="px-4 py-1.5 bg-bpp-marine text-white font-bold rounded text-xs"
-              >
+            <div className="modal-footer">
+              <button onClick={() => setActiveModalDiv(null)} className="btn-primary">
                 Tutup
               </button>
             </div>
@@ -185,52 +183,51 @@ export const DivisiView: React.FC<DivisiViewProps> = ({ divisions }) => {
 
       {/* Modal Konsultasi Divisi */}
       {showConsultModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 max-w-md w-full shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800 mb-3">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+        <div className="modal-backdrop backdrop-blur-sm">
+          <div className="modal-panel max-w-md">
+            <div className="modal-header">
+              <h3 className="min-w-0 text-sm font-bold text-slate-900 dark:text-white">
                 Kirim Disposisi / Konsultasi: {showConsultModal.name}
               </h3>
               <button
                 onClick={() => setShowConsultModal(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                aria-label="Tutup konsultasi divisi"
+                className="btn-icon h-11 w-11 shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {consultSuccess ? (
-              <div className="p-4 bg-emerald-50 text-emerald-800 rounded text-xs text-center font-semibold">
-                Pesan konsultasi telah diteruskan ke {showConsultModal.headName}.
+              <div className="modal-body">
+                <div className="rounded bg-emerald-50 p-4 text-center text-xs font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                  Pesan konsultasi telah diteruskan ke {showConsultModal.headName}.
+                </div>
               </div>
             ) : (
-              <form onSubmit={handleSendConsult} className="space-y-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Topik / Permintaan Pengujian Sampel
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={consultText}
-                    onChange={(e) => setConsultText(e.target.value)}
-                    placeholder="Tuliskan catatan teknis atau permintaan pengujian sampel komoditas..."
-                    className="w-full p-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-slate-900 dark:text-white"
-                    required
-                  />
+              <form onSubmit={handleSendConsult} className="flex min-h-0 flex-1 flex-col">
+                <div className="modal-body">
+                  <div className="field">
+                    <label className="field-label" htmlFor="consult-topic">
+                      Topik / Permintaan Pengujian Sampel
+                    </label>
+                    <textarea
+                      id="consult-topic"
+                      rows={3}
+                      value={consultText}
+                      onChange={(e) => setConsultText(e.target.value)}
+                      placeholder="Tuliskan catatan teknis atau permintaan pengujian sampel komoditas..."
+                      className="field-input"
+                      required
+                    />
+                  </div>
                 </div>
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowConsultModal(null)}
-                    className="px-3 py-1.5 text-xs text-slate-500"
-                  >
+                <div className="modal-footer">
+                  <button type="button" onClick={() => setShowConsultModal(null)} className="btn-secondary">
                     Batal
                   </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-1.5 bg-bpp-amber text-white font-bold rounded text-xs flex items-center gap-1.5"
-                  >
-                    <Send className="w-3.5 h-3.5" />
+                  <button type="submit" className="btn-accent">
+                    <Send className="w-4 h-4" />
                     <span>Kirim ke Koordinator</span>
                   </button>
                 </div>
