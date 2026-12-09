@@ -10,6 +10,7 @@ import {
   getCategoryLabel,
 } from '../../types';
 import { api } from '../../utils/api';
+import { isPresentNow } from '../../utils/presence';
 
 interface PegawaiViewProps {
   employees: Employee[];
@@ -109,19 +110,35 @@ const toSquareJpeg = (file: File): Promise<string> =>
     img.src = url;
   });
 
-const StatusBadge: React.FC<{ status: EmployeeStatus }> = ({ status }) => (
-  <span
-    className={`inline-block rounded border px-2 py-0.5 text-xs font-medium ${
-      status === 'AKTIF'
-        ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/40 dark:bg-emerald-950/60 dark:text-emerald-300'
-        : status === 'DINAS_LUAR'
+const StatusBadge: React.FC<{ status: EmployeeStatus; present: boolean }> = ({ status, present }) => {
+  // Live presence wins: "Hadir" only while the portal heartbeat is fresh.
+  if (present) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:border-emerald-700/60 dark:bg-emerald-950/60 dark:text-emerald-200">
+        <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+        Hadir
+      </span>
+    );
+  }
+  if (status === 'AKTIF') {
+    return (
+      <span className="inline-block rounded border border-slate-300 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">
+        Tidak hadir
+      </span>
+    );
+  }
+  return (
+    <span
+      className={`inline-block rounded border px-2 py-0.5 text-xs font-medium ${
+        status === 'DINAS_LUAR'
           ? 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800/40 dark:bg-blue-950/60 dark:text-blue-300'
           : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/40 dark:bg-amber-950/60 dark:text-amber-300'
-    }`}
-  >
-    {STATUS_LABEL[status]}
-  </span>
-);
+      }`}
+    >
+      {STATUS_LABEL[status]}
+    </span>
+  );
+};
 
 const Avatar: React.FC<{ src?: string; size: 'sm' | 'lg' }> = ({ src, size }) => {
   const dim = size === 'sm' ? 'h-8 w-8' : 'h-16 w-16';
@@ -162,6 +179,13 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({ employees, currentUser
 
   // The global navbar search drives this field; keep them in sync.
   useEffect(() => setSearchQuery(searchFilter), [searchFilter]);
+
+  // Re-render periodically so "Hadir" flips back to "Tidak hadir" after heartbeats expire.
+  const [, setPresenceTick] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setPresenceTick((v) => v + 1), 20_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const closeDialog = () => {
     if (!saving) setDialogOpen(false);
@@ -460,7 +484,7 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({ employees, currentUser
                       )}
                     </td>
                     <td className="px-3.5 py-2.5">
-                      <StatusBadge status={emp.status} />
+                      <StatusBadge status={emp.status} present={isPresentNow(emp.id)} />
                     </td>
                     {canManage && (
                       <td className="px-3.5 py-2.5 text-right">

@@ -130,7 +130,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
             Chat & Diskusi Kedinasan
           </h1>
           <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 dark:text-emerald-300 px-2.5 py-1 rounded border border-emerald-200 dark:border-emerald-800">
-            Aktif • Lampiran s.d. 10 MB
+            Chat tersedia • Lampiran s.d. 10 MB
           </span>
         </div>
         <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">

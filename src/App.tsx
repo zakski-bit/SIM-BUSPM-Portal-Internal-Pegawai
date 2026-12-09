@@ -12,6 +12,7 @@ import {
   isSuperAdmin,
 } from './types';
 import { api } from './utils/api';
+import { startPresenceHeartbeat, clearPresence } from './utils/presence';
 import { LoginGateway } from './components/LoginGateway';
 import { Navbar } from './components/Navbar';
 import { Sidebar, ActiveTab } from './components/Sidebar';
@@ -121,6 +122,15 @@ export const App: React.FC = () => {
     };
   }, [loadBootstrapData]);
 
+  // Presence ("Hadir"): heartbeat while a user is logged in with the portal open.
+  useEffect(() => {
+    if (!currentUser) return;
+    const stop = startPresenceHeartbeat(currentUser.id);
+    return () => {
+      stop();
+    };
+  }, [currentUser]);
+
   const handleLoginSuccess = async (user: Employee) => {
     setCurrentUser(user);
     await loadBootstrapData();
@@ -132,6 +142,7 @@ export const App: React.FC = () => {
     } catch {
       // ignore
     }
+    if (currentUser) clearPresence(currentUser.id);
     setCurrentUser(null);
     setActiveTab('dashboard');
     setActionError('');

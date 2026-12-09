@@ -3,14 +3,16 @@
 @tailwind utilities;
 
 /* Accessible Typography & Focus */
+/* Slightly larger base size keeps small text readable when viewed from a distance. */
 html {
-  font-size: 16px;
+  font-size: 17px;
 }
 
 @layer base {
   body {
     @apply bg-white text-slate-900 dark:bg-[#0B1120] dark:text-slate-100 font-medium;
-    line-height: 1.6;
+    line-height: 1.65;
+    letter-spacing: 0.005em;
   }
 
   button, a, input, select, textarea {
@@ -40,7 +42,7 @@ html {
   .field { @apply flex min-w-0 flex-col gap-1.5; }
   .field-label { @apply text-sm font-semibold text-slate-800 dark:text-slate-200; }
   .field-label--required::after { content: ' *'; @apply text-rose-600 dark:text-rose-400; }
-  .field-hint { @apply text-xs text-slate-500 dark:text-slate-400; }
+  .field-hint { @apply text-sm font-medium text-slate-600 dark:text-slate-300; }
 
   .field-input {
     @apply min-h-[44px] w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900
@@ -87,15 +89,20 @@ html {
   .modal-footer { @apply flex flex-col-reverse gap-2 border-t border-slate-200 px-5 py-3.5 dark:border-slate-800 sm:flex-row sm:justify-end; }
 }
 
-/* Secondary copy should remain quiet without fading into the background. */
+/* Secondary copy should remain quiet without fading into the background.
+   Muted grays are pushed darker so they stay legible from a distance. */
 @layer utilities {
   html:not(.dark) .text-slate-400,
-  html:not(.dark) .text-slate-500 { @apply text-slate-600; }
+  html:not(.dark) .text-slate-500 { @apply text-slate-700; }
 
   html.dark .text-slate-400,
   html.dark .text-slate-500,
   html.dark .dark\:text-slate-400,
   html.dark .dark\:text-slate-500 { @apply text-slate-300; }
+
+  /* Lift the tiniest fixed-px labels so they stay readable from a distance. */
+  .text-\[10px\] { font-size: 12px; line-height: 1.4; }
+  .text-\[11px\] { font-size: 12.5px; line-height: 1.45; }
 }
 
 /* Custom thin scrollbars */

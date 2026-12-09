@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, KeyRound, User, CheckCircle2, AlertCircle, Eye, EyeOff, Save } from 'lucide-react';
 import { Employee, getRoleLabel } from '../types';
 import { api } from '../utils/api';
+import { isPresentNow } from '../utils/presence';
 
 interface AccountModalProps {
   isOpen: boolean;
@@ -263,8 +264,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
               <div>
                 <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Status Kehadiran Saat Ini
+                  Status Kerja Saat Ini
                 </label>
+                {isPresentNow(currentUser.id) && (
+                  <span className="mb-2 inline-flex items-center gap-1.5 rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:border-emerald-700/60 dark:bg-emerald-950/60 dark:text-emerald-200">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+                    Hadir sekarang
+                  </span>
+                )}
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as any)}
@@ -275,6 +282,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   <option value="CUTI">Cuti</option>
                   <option value="IZIN">Izin</option>
                 </select>
+                <p className="mt-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Indikator “Hadir” menyala otomatis selama Anda membuka portal, dan padam saat portal ditutup.
+                </p>
               </div>
 
               <div className="pt-2 flex justify-end gap-2">
