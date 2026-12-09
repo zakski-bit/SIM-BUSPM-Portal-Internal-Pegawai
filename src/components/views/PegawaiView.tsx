@@ -34,7 +34,6 @@ const DIVISION_FILTERS = [
   { id: 'Lab Kimia', name: 'Lab Kimia' },
   { id: 'Lab Mikrobiologi', name: 'Lab Mikrobiologi' },
   { id: 'Lab Patologi', name: 'Lab Patologi' },
-  { id: 'Fungsional', name: 'Jabatan Fungsional' },
 ];
 
 const STATUS_LABEL: Record<EmployeeStatus, string> = {
@@ -43,6 +42,9 @@ const STATUS_LABEL: Record<EmployeeStatus, string> = {
   DINAS_LUAR: 'Dinas Luar',
   IZIN: 'Izin',
 };
+
+const formatRupiah = (value: number) =>
+  new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value);
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const PHOTO_SIZE = 256;
@@ -60,6 +62,8 @@ interface EmployeeForm {
   avatarUrl: string;
   birthDate: string;
   nextSalaryReviewDate: string;
+  monthlySalary: string;
+  salaryNote: string;
 }
 
 const EMPTY_FORM: EmployeeForm = {
@@ -75,6 +79,8 @@ const EMPTY_FORM: EmployeeForm = {
   avatarUrl: '',
   birthDate: '',
   nextSalaryReviewDate: '',
+  monthlySalary: '',
+  salaryNote: '',
 };
 
 /** Resize and re-encode the photo in the browser so the stored image stays small. */
@@ -201,6 +207,9 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({ employees, currentUser
       avatarUrl: emp.avatarUrl || '',
       birthDate: emp.birthDate || '',
       nextSalaryReviewDate: emp.nextSalaryReviewDate || '',
+      monthlySalary:
+        typeof emp.monthlySalary === 'number' && emp.monthlySalary > 0 ? String(emp.monthlySalary) : '',
+      salaryNote: emp.salaryNote || '',
     });
     setFormError(null);
     setDialogOpen(true);
@@ -253,6 +262,12 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({ employees, currentUser
     }
 
     const division = DIVISION_OPTIONS.find((d) => d.name === form.divisionName) ?? DIVISION_OPTIONS[1];
+    const salaryDigits = form.monthlySalary.replace(/[^\d]/g, '');
+    const monthlySalary = salaryDigits ? Number(salaryDigits) : undefined;
+    if (salaryDigits && (!Number.isFinite(monthlySalary) || (monthlySalary as number) < 0)) {
+      setFormError('Nominal gaji harus berupa angka yang valid.');
+      return;
+    }
     const payload: Partial<Employee> = {
       name,
       username,
@@ -267,6 +282,8 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({ employees, currentUser
       avatarUrl: form.avatarUrl,
       birthDate: form.birthDate,
       nextSalaryReviewDate: form.nextSalaryReviewDate,
+      monthlySalary,
+      salaryNote: form.salaryNote.trim(),
     };
 
     setSaving(true);
@@ -392,6 +409,7 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({ employees, currentUser
                 <th scope="col" className="px-3.5 py-2.5">Pegawai</th>
                 <th scope="col" className="hidden px-3.5 py-2.5 md:table-cell">Jabatan &amp; Unit</th>
                 <th scope="col" className="hidden px-3.5 py-2.5 lg:table-cell">Kategori</th>
+                <th scope="col" className="hidden px-3.5 py-2.5 xl:table-cell">Gaji Bulanan</th>
                 <th scope="col" className="px-3.5 py-2.5">Status</th>
                 {canManage && <th scope="col" className="px-3.5 py-2.5 text-right">Aksi</th>}
               </tr>
@@ -431,6 +449,16 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({ employees, currentUser
                         )}
                       </div>
                     </td>
+                    <td className="hidden px-3.5 py-2.5 xl:table-cell">
+                      {typeof emp.monthlySalary === 'number' && emp.monthlySalary > 0 ? (
+                        <div>
+                          <div className="font-medium text-slate-800 dark:text-slate-200">{formatRupiah(emp.monthlySalary)}</div>
+                          {emp.salaryNote && <div className="text-xs text-slate-500 dark:text-slate-400">{emp.salaryNote}</div>}
+                        </div>
+                      ) : (
+                        <span className="text-slate-400 dark:text-slate-500">—</span>
+                      )}
+                    </td>
                     <td className="px-3.5 py-2.5">
                       <StatusBadge status={emp.status} />
                     </td>
@@ -458,7 +486,7 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({ employees, currentUser
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={canManage ? 5 : 4} className="px-3.5 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                  <td colSpan={canManage ? 6 : 5} className="px-3.5 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                     {employees.length === 0 ? 'Belum ada data pegawai.' : 'Pegawai tidak ditemukan.'}
                   </td>
                 </tr>
@@ -558,6 +586,7 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({ employees, currentUser
                     <option value="ASN">ASN / PPPK</option>
                     <option value="NON_ASN">Non-ASN / PPNPN</option>
                     <option value="MAGANG">Magang / PKL</option>
+                    <option value="SATUAN_PENGAMAN">Satuan Pengaman &amp; Operasional</option>
                   </select>
                 </div>
                 {superAdmin && form.category !== 'MAGANG' && (
@@ -593,6 +622,35 @@ export const PegawaiView: React.FC<PegawaiViewProps> = ({ employees, currentUser
                       <option key={s} value={s}>{STATUS_LABEL[s]}</option>
                     ))}
                   </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="field">
+                  <label htmlFor={id('salary')} className="field-label">Nominal gaji bulanan (Rp)</label>
+                  <input
+                    id={id('salary')}
+                    name="monthlySalary"
+                    value={form.monthlySalary}
+                    onChange={(e) => setField('monthlySalary', e.target.value.replace(/[^\d]/g, ''))}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="Kosongkan bila belum diisi"
+                    className="field-input font-mono"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={id('salaryNote')} className="field-label">Catatan gaji</label>
+                  <input
+                    id={id('salaryNote')}
+                    name="salaryNote"
+                    value={form.salaryNote}
+                    onChange={(e) => setField('salaryNote', e.target.value)}
+                    maxLength={80}
+                    autoComplete="off"
+                    placeholder="Opsional, mis. gaji pokok + tunjangan"
+                    className="field-input"
+                  />
                 </div>
               </div>
 

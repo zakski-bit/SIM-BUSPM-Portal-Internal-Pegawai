@@ -10,6 +10,7 @@ import {
   NoteItem,
   ProjectItem,
   ScheduleItem,
+  canManageContent,
 } from '../types';
 import { LOCAL_DEMO_SEED } from './localDemoSeed';
 
@@ -30,6 +31,7 @@ export interface BootstrapPayload {
   employees: Employee[];
   divisions: Division[];
   schedules: ScheduleItem[];
+  scheduleCategories: DocumentCategory[];
   projects: ProjectItem[];
   notes: NoteItem[];
   noteCategories: DocumentCategory[];
@@ -70,6 +72,13 @@ const DEFAULT_NOTE_CATEGORIES: DocumentCategory[] = [
   { id: 'MEMO', name: 'Memo Kedinasan' },
 ];
 
+const DEFAULT_SCHEDULE_CATEGORIES: DocumentCategory[] = [
+  { id: 'RAPAT', name: 'Rapat' },
+  { id: 'UJI_LAB', name: 'Uji Lab' },
+  { id: 'AUDIT_ISO', name: 'Audit ISO' },
+  { id: 'TOWN_HALL', name: 'Town Hall' },
+];
+
 function loadState(): DemoState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -77,6 +86,7 @@ function loadState(): DemoState {
       const state = JSON.parse(raw) as DemoState;
       state.documentCategories ||= [...DEFAULT_DOCUMENT_CATEGORIES];
       state.noteCategories ||= [...DEFAULT_NOTE_CATEGORIES];
+      state.scheduleCategories ||= [...DEFAULT_SCHEDULE_CATEGORIES];
       state.complaints ||= [];
       return removeRetiredDemoAccounts(state);
     }
@@ -87,6 +97,7 @@ function loadState(): DemoState {
     ...(JSON.parse(JSON.stringify(LOCAL_DEMO_SEED)) as BootstrapPayload),
     documentCategories: [...DEFAULT_DOCUMENT_CATEGORIES],
     noteCategories: [...DEFAULT_NOTE_CATEGORIES],
+    scheduleCategories: [...DEFAULT_SCHEDULE_CATEGORIES],
     complaints: [],
     auditLogs: [
       {
@@ -270,6 +281,7 @@ export const api = {
       employees: state.employees,
       divisions: state.divisions,
       schedules: state.schedules,
+      scheduleCategories: state.scheduleCategories,
       projects: state.projects,
       notes: state.notes,
       noteCategories: state.noteCategories,
@@ -292,7 +304,10 @@ export const api = {
     if (state.employees.some((e) => e.username.toLowerCase() === uname)) {
       throw new Error(`Username '${uname}' sudah digunakan.`);
     }
-    const category = data.category === 'NON_ASN' || data.category === 'MAGANG' ? data.category : 'ASN';
+    const category =
+      data.category === 'NON_ASN' || data.category === 'MAGANG' || data.category === 'SATUAN_PENGAMAN'
+        ? data.category
+        : 'ASN';
     const role = category === 'MAGANG' ? 'USER' : data.role || 'USER';
     const newEmp: Employee = {
       id: `emp-${Date.now().toString(36)}`,
@@ -311,6 +326,8 @@ export const api = {
       avatarUrl: data.avatarUrl || '',
       birthDate: data.birthDate || '',
       nextSalaryReviewDate: data.nextSalaryReviewDate || '',
+      monthlySalary: typeof data.monthlySalary === 'number' ? data.monthlySalary : undefined,
+      salaryNote: data.salaryNote || '',
       verificationNote: data.verificationNote || '✓',
       mustChangePassword: true,
     };
@@ -397,6 +414,29 @@ export const api = {
   deleteSchedule: async (id: string): Promise<{ ok: boolean }> => {
     const state = loadState();
     state.schedules = state.schedules.filter((s) => s.id !== id);
+    saveState(state);
+    return { ok: true };
+  },
+
+  addScheduleCategory: async (name: string): Promise<{ category: DocumentCategory }> => {
+    const state = loadState();
+    const cleanName = name.trim();
+    if (!cleanName) throw new Error('Nama kategori wajib diisi.');
+    if (state.scheduleCategories.some((category) => category.name.toLocaleLowerCase('id') === cleanName.toLocaleLowerCase('id'))) {
+      throw new Error('Nama kategori sudah digunakan.');
+    }
+    const category = { id: `sched-cat-${Date.now().toString(36)}`, name: cleanName };
+    state.scheduleCategories.push(category);
+    saveState(state);
+    return { category };
+  },
+
+  deleteScheduleCategory: async (id: string): Promise<{ ok: boolean }> => {
+    const state = loadState();
+    if (state.schedules.some((schedule) => schedule.category === id)) {
+      throw new Error('Kategori masih dipakai jadwal. Hapus atau ubah jadwalnya terlebih dahulu.');
+    }
+    state.scheduleCategories = state.scheduleCategories.filter((category) => category.id !== id);
     saveState(state);
     return { ok: true };
   },
@@ -533,6 +573,7 @@ export const api = {
     format: string;
     fileSize: string;
     attachmentId?: string;
+    accessPin?: string;
   }): Promise<{ document: DocumentItem }> => {
     const state = loadState();
     const att = data.attachmentId ? attachmentsMap.get(data.attachmentId) || null : null;
@@ -547,6 +588,7 @@ export const api = {
       downloadUrl: att ? att.url : '',
       attachmentId: data.attachmentId || '',
       attachment: att,
+      accessPin: (data.accessPin || '').trim() || undefined,
     };
     state.documents.unshift(doc);
     saveState(state);
@@ -601,6 +643,19 @@ export const api = {
     state.complaints.unshift(complaint);
     saveState(state);
     return { complaint };
+  },
+
+  deleteComplaint: async (id: string): Promise<{ ok: boolean }> => {
+    const state = loadState();
+    const user = getCurrentUserOrThrow(state);
+    const target = state.complaints.find((complaint) => complaint.id === id);
+    if (!target) throw new Error('Pengaduan tidak ditemukan.');
+    if (!canManageContent(user.role) && target.authorId !== user.id) {
+      throw new Error('Anda tidak berhak menghapus pengaduan ini.');
+    }
+    state.complaints = state.complaints.filter((complaint) => complaint.id !== id);
+    saveState(state);
+    return { ok: true };
   },
 
   addAnnouncement: async (data: {

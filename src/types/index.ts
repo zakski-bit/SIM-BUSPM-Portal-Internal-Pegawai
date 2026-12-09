@@ -1,5 +1,5 @@
 export type EmployeeStatus = 'AKTIF' | 'CUTI' | 'DINAS_LUAR' | 'IZIN';
-export type EmployeeCategory = 'ASN' | 'NON_ASN' | 'MAGANG';
+export type EmployeeCategory = 'ASN' | 'NON_ASN' | 'MAGANG' | 'SATUAN_PENGAMAN';
 export type UserRole = 'SUPER_ADMIN' | 'ADMIN_OPERASIONAL' | 'USER';
 
 export interface AttachmentItem {
@@ -32,6 +32,8 @@ export interface Employee {
   avatarUrl: string;
   birthDate?: string;
   nextSalaryReviewDate?: string;
+  monthlySalary?: number;
+  salaryNote?: string;
   verificationNote?: string;
   mustChangePassword?: boolean;
 }
@@ -56,7 +58,7 @@ export interface ScheduleItem {
   timeStr: string;
   fullDateTime: string;
   location: string;
-  category: 'RAPAT' | 'UJI_LAB' | 'AUDIT_ISO' | 'TOWN_HALL';
+  category: string;
   organizer: string;
 }
 
@@ -121,6 +123,7 @@ export interface DocumentItem {
   downloadUrl: string;
   attachmentId?: string;
   attachment?: AttachmentItem | null;
+  accessPin?: string;
 }
 
 export interface DocumentCategory {
@@ -155,6 +158,8 @@ export const getCategoryLabel = (category: EmployeeCategory): string => {
       return 'Non-ASN';
     case 'MAGANG':
       return 'Magang';
+    case 'SATUAN_PENGAMAN':
+      return 'Satuan Pengaman & Operasional';
     default:
       return 'ASN';
   }

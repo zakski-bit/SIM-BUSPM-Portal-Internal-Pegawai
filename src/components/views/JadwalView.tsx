@@ -1,25 +1,43 @@
-import React, { useState } from 'react';
-import { Plus, Clock, MapPin, User, CheckCircle2, Trash2, Filter } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Plus, Clock, MapPin, User, CheckCircle2, Trash2, Filter, Settings2, X } from 'lucide-react';
 import { ScheduleItem } from '../../types';
 
 interface JadwalViewProps {
   schedules: ScheduleItem[];
+  scheduleCategories: { id: string; name: string }[];
   onAddSchedule: (item: ScheduleItem) => void;
   onDeleteSchedule: (id: string) => void;
+  onAddScheduleCategory: (name: string) => Promise<void>;
+  onDeleteScheduleCategory: (id: string) => Promise<void>;
 }
 
 export const JadwalView: React.FC<JadwalViewProps> = ({
   schedules,
+  scheduleCategories,
   onAddSchedule,
-  onDeleteSchedule
+  onDeleteSchedule,
+  onAddScheduleCategory,
+  onDeleteScheduleCategory,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [showModal, setShowModal] = useState(false);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [title, setTitle] = useState('');
   const [dateStr, setDateStr] = useState(new Date().toISOString().slice(0, 10));
   const [timeStr, setTimeStr] = useState('09:00');
   const [location, setLocation] = useState('Ruang Rapat 2 (Lt. 2)');
-  const [category, setCategory] = useState<'RAPAT' | 'UJI_LAB' | 'AUDIT_ISO' | 'TOWN_HALL'>('RAPAT');
+  const [category, setCategory] = useState<string>(scheduleCategories[0]?.id || 'RAPAT');
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [categoryError, setCategoryError] = useState('');
+
+  useEffect(() => {
+    if (!scheduleCategories.some((c) => c.id === category)) {
+      setCategory(scheduleCategories[0]?.id || '');
+    }
+  }, [scheduleCategories, category]);
+
+  const categoryName = (id: string) =>
+    scheduleCategories.find((c) => c.id === id)?.name || id.replace(/_/g, ' ');
 
   const filtered = schedules.filter(
     (s) => selectedCategory === 'ALL' || s.category === selectedCategory
@@ -27,7 +45,7 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || !category) return;
 
     const parsedDate = new Date(`${dateStr}T00:00:00`);
     const displayDate = parsedDate.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -55,9 +73,31 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
     }
   };
 
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCategoryName.trim()) return;
+    try {
+      await onAddScheduleCategory(newCategoryName.trim());
+      setNewCategoryName('');
+      setCategoryError('');
+    } catch (err: any) {
+      setCategoryError(err?.message || 'Gagal menambah kategori.');
+    }
+  };
+
+  const handleDeleteCategory = async (id: string, name: string) => {
+    if (!confirm(`Hapus kategori agenda "${name}"?`)) return;
+    try {
+      await onDeleteScheduleCategory(id);
+      setCategoryError('');
+    } catch (err: any) {
+      setCategoryError(err?.message || 'Gagal menghapus kategori.');
+    }
+  };
+
   return (
     <div className="space-y-6">
-      
+
       {/* Title & Action */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
@@ -69,25 +109,28 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
           </p>
         </div>
 
-        <button
-          onClick={() => setShowModal(true)}
-          className="px-3.5 py-2 bg-bpp-amber hover:bg-bpp-amber-hover text-white text-xs font-bold rounded-md shadow-sm transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Tambah Jadwal Baru</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button
+            onClick={() => { setShowCategoryModal(true); setCategoryError(''); }}
+            className="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-md shadow-sm hover:bg-slate-50 transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <Settings2 className="w-4 h-4" />
+            <span>Kelola Kategori</span>
+          </button>
+          <button
+            onClick={() => setShowModal(true)}
+            className="px-3.5 py-2 bg-bpp-amber hover:bg-bpp-amber-hover text-white text-xs font-bold rounded-md shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Tambah Jadwal Baru</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter Category */}
       <div className="flex items-center gap-1.5 text-xs overflow-x-auto pb-1 sm:pb-0">
         <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-1" />
-        {[
-          { id: 'ALL', label: 'Semua Agenda' },
-          { id: 'RAPAT', label: 'Rapat Koordinasi' },
-          { id: 'UJI_LAB', label: 'Pengujian Lab' },
-          { id: 'AUDIT_ISO', label: 'Audit Akreditasi ISO' },
-          { id: 'TOWN_HALL', label: 'Town Hall' }
-        ].map((tab) => (
+        {[{ id: 'ALL', name: 'Semua Agenda' }, ...scheduleCategories].map((tab) => (
           <button
             key={tab.id}
             onClick={() => setSelectedCategory(tab.id)}
@@ -97,7 +140,7 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
                 : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50'
             }`}
           >
-            {tab.label}
+            {tab.name}
           </button>
         ))}
       </div>
@@ -113,7 +156,7 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
               {/* Category Pill & Date */}
               <div className="flex items-center justify-between mb-3">
                 <span className="text-[10px] font-bold px-2 py-0.5 bg-blue-50 text-bpp-marine border border-blue-200 dark:bg-blue-950 dark:border-blue-800 dark:text-blue-300 rounded">
-                  {item.category.replace('_', ' ')}
+                  {categoryName(item.category)}
                 </span>
                 <span className="font-mono text-xs font-bold text-bpp-amber">
                   {item.dateStr}
@@ -145,7 +188,7 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Terjadwal Resmi</span>
               </span>
-              
+
               <button
                 onClick={() => handleDelete(item.id, item.title)}
                 title="Hapus Agenda"
@@ -230,13 +273,14 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
                 </label>
                 <select
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as any)}
+                  onChange={(e) => setCategory(e.target.value)}
                   className="w-full p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
                 >
-                  <option value="RAPAT">Rapat Koordinasi</option>
-                  <option value="UJI_LAB">Pengujian Laboratorium</option>
-                  <option value="AUDIT_ISO">Audit Akreditasi ISO</option>
-                  <option value="TOWN_HALL">Town Hall & Seminar</option>
+                  {scheduleCategories.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -256,6 +300,71 @@ export const JadwalView: React.FC<JadwalViewProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Manage Categories */}
+      {showCategoryModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 max-w-md w-full shadow-2xl">
+            <div className="flex items-start justify-between mb-1">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Kelola Kategori Agenda
+              </h2>
+              <button
+                onClick={() => setShowCategoryModal(false)}
+                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Tambah atau hapus kategori yang dipakai untuk mengelompokkan jadwal kegiatan.
+            </p>
+
+            <form onSubmit={handleAddCategory} className="flex items-center gap-2 mb-4">
+              <input
+                type="text"
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                placeholder="Nama kategori baru"
+                className="flex-1 p-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-bpp-marine"
+              />
+              <button
+                type="submit"
+                className="px-3 py-2 bg-bpp-marine hover:bg-bpp-marine-dark text-white text-xs font-bold rounded-md shadow-sm cursor-pointer"
+              >
+                Tambah
+              </button>
+            </form>
+
+            {categoryError && (
+              <p className="text-xs text-rose-600 dark:text-rose-400 mb-3">{categoryError}</p>
+            )}
+
+            <div className="space-y-1.5 max-h-64 overflow-y-auto">
+              {scheduleCategories.map((option) => (
+                <div
+                  key={option.id}
+                  className="flex items-center justify-between px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                >
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    {option.name}
+                  </span>
+                  <button
+                    onClick={() => handleDeleteCategory(option.id, option.name)}
+                    title="Hapus kategori"
+                    className="p-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+              {scheduleCategories.length === 0 && (
+                <p className="text-xs text-slate-400">Belum ada kategori agenda.</p>
+              )}
+            </div>
           </div>
         </div>
       )}

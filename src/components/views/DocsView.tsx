@@ -9,6 +9,7 @@ import {
   AlertCircle,
   X,
   FolderPlus,
+  Lock,
 } from 'lucide-react';
 import { AttachmentItem, DocumentItem, Employee, canManageContent } from '../../types';
 import { api, formatFileSize } from '../../utils/api';
@@ -36,6 +37,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
   const [formCode, setFormCode] = useState('');
   const [formTitle, setFormTitle] = useState('');
   const [formCategory, setFormCategory] = useState('SOP_LAB');
+  const [formPin, setFormPin] = useState('');
   const [newCategoryName, setNewCategoryName] = useState('');
   const [showCategoryInput, setShowCategoryInput] = useState(false);
   const [uploadedAttachment, setUploadedAttachment] = useState<AttachmentItem | null>(null);
@@ -90,16 +92,17 @@ export const DocsView: React.FC<DocsViewProps> = ({
         for (const [index, attachment] of attachments.entries()) {
           const fileTitle = attachment.relativePath || attachment.originalName;
           const ext = (attachment.originalName.split('.').pop() || 'FILE').toUpperCase();
-          await api.addDocument({ code: `${formCode.trim()}-${String(index + 1).padStart(3, '0')}`, title: fileTitle.replace(/\.[^/.]+$/, ''), category: formCategory, format: ext, fileSize: formatFileSize(attachment.sizeBytes), attachmentId: attachment.id });
+          await api.addDocument({ code: `${formCode.trim()}-${String(index + 1).padStart(3, '0')}`, title: fileTitle.replace(/\.[^/.]+$/, ''), category: formCategory, format: ext, fileSize: formatFileSize(attachment.sizeBytes), attachmentId: attachment.id, accessPin: formPin });
         }
       } else {
         const attachment = attachments[0];
         const ext = (attachment?.originalName.split('.').pop() || 'PDF').toUpperCase();
-        await api.addDocument({ code: formCode.trim(), title: formTitle.trim(), category: formCategory, format: ext, fileSize: attachment ? formatFileSize(attachment.sizeBytes) : 'Tanpa berkas', attachmentId: attachment?.id || '' });
+        await api.addDocument({ code: formCode.trim(), title: formTitle.trim(), category: formCategory, format: ext, fileSize: attachment ? formatFileSize(attachment.sizeBytes) : 'Tanpa berkas', attachmentId: attachment?.id || '', accessPin: formPin });
       }
       setShowAddModal(false);
       setFormCode('');
       setFormTitle('');
+      setFormPin('');
       setUploadedAttachment(null);
       setUploadedAttachments([]);
       await onRefreshData();
@@ -149,6 +152,14 @@ export const DocsView: React.FC<DocsViewProps> = ({
   const categoryName = (id: string) => documentCategories.find((category) => category.id === id)?.name || id;
 
   const handleDownloadFallback = (doc: DocumentItem) => {
+    if (doc.accessPin) {
+      const input = window.prompt(`Dokumen ini dilindungi PIN. Masukkan PIN untuk mengunduh "${doc.title}":`);
+      if (input === null) return;
+      if (input.trim() !== doc.accessPin) {
+        alert('PIN salah. Dokumen tidak dapat diakses.');
+        return;
+      }
+    }
     if (doc.attachmentId || doc.downloadUrl) {
       const url = doc.downloadUrl || `/api/files/${doc.attachmentId}`;
       const a = document.createElement('a');
@@ -259,6 +270,11 @@ export const DocsView: React.FC<DocsViewProps> = ({
                   <span className="text-xs font-bold text-bpp-marine dark:text-blue-400">
                     {categoryName(doc.category)}
                   </span>
+                  {doc.accessPin && (
+                    <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                      <Lock className="h-3 w-3" /> PIN
+                    </span>
+                  )}
                 </div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white mt-1">
                   {doc.title}
@@ -370,6 +386,20 @@ export const DocsView: React.FC<DocsViewProps> = ({
                 >
                   {documentCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
                 </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold mb-1">PIN akses (opsional)</label>
+                <input
+                  type="password"
+                  value={formPin}
+                  onChange={(e) => setFormPin(e.target.value)}
+                  maxLength={32}
+                  autoComplete="new-password"
+                  placeholder="Kosongkan agar dokumen dapat diakses bebas"
+                  className="w-full min-h-[42px] px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
+                />
+                <p className="mt-1 text-xs text-slate-500">Bila diisi, pengguna harus memasukkan PIN ini untuk mengunduh dokumen.</p>
               </div>
 
               <div className="pt-2 flex justify-end gap-2">

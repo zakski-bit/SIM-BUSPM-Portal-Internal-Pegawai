@@ -53,6 +53,7 @@ export const App: React.FC = () => {
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [noteCategories, setNoteCategories] = useState<{ id: string; name: string }[]>([]);
+  const [scheduleCategories, setScheduleCategories] = useState<{ id: string; name: string }[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [documentCategories, setDocumentCategories] = useState<{ id: string; name: string }[]>([]);
@@ -85,6 +86,7 @@ export const App: React.FC = () => {
       setEmployees(data.employees);
       setDivisions(data.divisions);
       setSchedules(data.schedules);
+      setScheduleCategories(data.scheduleCategories);
       setProjects(data.projects);
       setNotes(data.notes);
       setNoteCategories(data.noteCategories);
@@ -161,6 +163,16 @@ export const App: React.FC = () => {
     } catch (err: any) {
       setActionError(err?.message || 'Gagal menghapus jadwal.');
     }
+  };
+
+  const handleAddScheduleCategory = async (name: string) => {
+    await api.addScheduleCategory(name);
+    await loadBootstrapData();
+  };
+
+  const handleDeleteScheduleCategory = async (id: string) => {
+    await api.deleteScheduleCategory(id);
+    await loadBootstrapData();
   };
 
   const handleAddAnnouncement = async (item: AnnouncementItem) => {
@@ -312,8 +324,11 @@ export const App: React.FC = () => {
           {activeTab === 'jadwal' && (
             <JadwalView
               schedules={schedules}
+              scheduleCategories={scheduleCategories}
               onAddSchedule={handleAddSchedule}
               onDeleteSchedule={handleDeleteSchedule}
+              onAddScheduleCategory={handleAddScheduleCategory}
+              onDeleteScheduleCategory={handleDeleteScheduleCategory}
             />
           )}
 

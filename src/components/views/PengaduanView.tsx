@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Plus, Send } from 'lucide-react';
+import { AlertTriangle, Plus, Send, Trash2 } from 'lucide-react';
 import { canManageContent, Employee, InternalComplaint } from '../../types';
 import { api } from '../../utils/api';
 
@@ -17,6 +17,7 @@ export const PengaduanView: React.FC<PengaduanViewProps> = ({ complaints, curren
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [attachment, setAttachment] = useState<{ name: string; dataUrl: string; type: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const visibleComplaints = canManageContent(currentUser.role)
     ? complaints
     : complaints.filter((complaint) => complaint.authorId === currentUser.id);
@@ -34,6 +35,19 @@ export const PengaduanView: React.FC<PengaduanViewProps> = ({ complaints, curren
       alert(error?.message || 'Pengaduan gagal disimpan.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDelete = async (complaint: InternalComplaint) => {
+    if (!window.confirm(`Hapus laporan "${complaint.title}"?`)) return;
+    setDeletingId(complaint.id);
+    try {
+      await api.deleteComplaint(complaint.id);
+      await onRefreshData();
+    } catch (error: any) {
+      alert(error?.message || 'Pengaduan gagal dihapus.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -97,7 +111,21 @@ export const PengaduanView: React.FC<PengaduanViewProps> = ({ complaints, curren
                 <span className="text-xs font-bold text-bpp-marine dark:text-blue-300">{complaint.category}</span>
                 <h3 className="mt-1 font-bold text-slate-900 dark:text-white">{complaint.title}</h3>
               </div>
-              <time className="text-xs text-slate-500">{complaint.createdAt}</time>
+              <div className="flex items-start gap-3">
+                <time className="text-xs text-slate-500">{complaint.createdAt}</time>
+                {(canManageContent(currentUser.role) || complaint.authorId === currentUser.id) && (
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(complaint)}
+                    disabled={deletingId === complaint.id}
+                    className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                    aria-label={`Hapus laporan ${complaint.title}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {deletingId === complaint.id ? 'Menghapus...' : 'Hapus'}
+                  </button>
+                )}
+              </div>
             </div>
             {canManageContent(currentUser.role) && <p className="mt-2 text-xs text-slate-500">Pelapor: {complaint.authorName}</p>}
             <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-300">{complaint.details}</p>
